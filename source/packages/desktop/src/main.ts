@@ -1048,6 +1048,7 @@ function armSmokeProbe(target: BrowserWindow): void {
         try {
           const result = {
             title: target.webContents.getTitle(),
+            version: app.getVersion(),
             url: target.webContents.getURL(),
             origin: appOrigin,
             embedded: server !== null,

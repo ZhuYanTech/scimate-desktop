@@ -49,6 +49,7 @@ prepare() (
     dist/install-image.gz
   cp ../../LICENSE dist/PenguinHarness-LICENSE
   cp ../../THIRD-PARTY-NOTICES.md dist/PenguinHarness-THIRD-PARTY-NOTICES.md
+  cp ../../../NOTICE.md dist/SciMate-NOTICE.md
 )
 if [ "$phase" != pack ]; then prepare; fi
 if [ "$phase" = prepare ]; then exit 0; fi

@@ -6,6 +6,11 @@ on:
         type: boolean
         required: true
   workflow_dispatch:
+    inputs:
+      rehearse_upgrade:
+        description: Build a disposable 0.1.1 and exercise upgrading the unsigned 0.1.0 installer
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -163,6 +168,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Install and start the candidate with an isolated profile
-        if: '!inputs.release'
+        if: '!inputs.release && !inputs.rehearse_upgrade'
         shell: bash
         run: node scripts/check-desktop-candidate.mjs
+      - name: Rehearse upgrading the installed candidate in an isolated profile
+        if: '!inputs.release && inputs.rehearse_upgrade'
+        shell: bash
+        run: |
+          export SCIMATE_PTY_DIR="$PWD/portable-pty"
+          node -e 'const fs=require("node:fs"); const p="./package.json"; const pkg=require(p); if (pkg.version !== "0.1.0") process.exit(1); pkg.version="0.1.1"; fs.writeFileSync(p,JSON.stringify(pkg,null,2)+"\n")'
+          mv source/packages/desktop/out "$RUNNER_TEMP/scimate-base-installer"
+          sh scripts/build-desktop.sh
+          node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer"

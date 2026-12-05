@@ -194,13 +194,20 @@ async function firstPublishInstructions(dir) {
   }
 }
 
-async function verifyFirstPublish(dir) {
+async function verifyFirstPublish(dir, requireInactive = false) {
   for (const { name, version, sha } of await firstPublishFiles(dir)) {
     const tags = await readDistTags(registry, name);
     if (tags[candidateTag(version)] !== version) throw new Error(`Missing approved initial candidate for ${name}.`);
+    if (requireInactive && name === desktopPackage && tags[stableTag] !== undefined) {
+      throw new Error('Remove the SciMate stable tag before first-publication approval.');
+    }
     const response = await registryResponse(fetch, packageTarballUrl(registry, name, version), AbortSignal.timeout(180_000));
     if (sha256(await readResponse(response, tarballLimit)) !== sha) {
       throw new Error(`Initial npm tarball bytes differ from the audited archive for ${name}.`);
+    }
+    console.log(`Verified ${name}@${version} under ${candidateTag(version)}: ${sha}`);
+    if (requireInactive && name === desktopPackage && tags.latest !== undefined) {
+      console.warn('The registry reports latest, but the SciMate stable tag is absent and updates are disabled.');
     }
   }
 }
@@ -343,6 +350,6 @@ else if (command === 'verify' && args.length === 1) await verifyRemote(args[0]);
 else if (command === 'promote' && args.length === 2) await changeLatest(args[0], args[1]);
 else if (command === 'withdraw' && args.length === 2) await changeLatest(args[0], args[1], true);
 else if (command === 'first-publish' && args.length === 1) await firstPublishInstructions(resolve(args[0]));
-else if (command === 'verify-first-publish' && args.length === 1) await verifyFirstPublish(resolve(args[0]));
+else if (command === 'verify-first-publish' && args.length === 1) await verifyFirstPublish(resolve(args[0]), true);
 else if (command === 'github-assets' && args.length >= 1 && !fixture) await githubAssets(args[0], args.slice(1).map(file => resolve(file)));
 else throw new Error('Usage: prepare VERSION ARTIFACTS OUTPUT COMMIT_TIME | first-publish OUTPUT | verify-first-publish OUTPUT | publish OUTPUT | verify VERSION | promote VERSION EXPECTED_ACTIVE | withdraw VERSION_OR_DASH EXPECTED_ACTIVE | github-assets VERSION [FILES]');

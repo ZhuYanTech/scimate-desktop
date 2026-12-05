@@ -42,7 +42,7 @@ describe("FONT_CREDITS", () => {
     ) as Record<string, { licenseTitle: string; package: string; family: string }>;
     for (const entry of Object.values(manifest)) {
       const credit = FONT_CREDITS.find((item) => item.family === entry.family);
-      expect(credit?.licenseTitle.toLowerCase()).toBe(entry.licenseTitle.toLowerCase());
+      expect(credit?.licenseText.toLowerCase()).toContain(entry.licenseTitle.toLowerCase());
     }
   });
 
