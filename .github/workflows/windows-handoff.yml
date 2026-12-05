@@ -1,0 +1,37 @@
+name: SciMate Windows handoff evidence
+on:
+  push:
+    branches: [candidate/windows-native-handoff-39]
+    paths:
+      - .github/workflows/windows-handoff.yml
+      - scripts/diagnose-windows-handoff.mjs
+permissions:
+  contents: read
+jobs:
+  handoff:
+    if: github.repository == 'ZhuYanTech/scimate-desktop'
+    runs-on: windows-2025
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Install the locked Electron runtime alone
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/handoff-runtime" --ignore-scripts --no-audit --no-fund electron@43.8.3
+          node "$env:RUNNER_TEMP/handoff-runtime/node_modules/electron/install.js"
+      - name: Observe process creation, old Electron exit and native launcher
+        shell: pwsh
+        run: node scripts/diagnose-windows-handoff.mjs "$env:RUNNER_TEMP/handoff-runtime/node_modules/electron/dist/electron.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-handoff-process-evidence
+          path: handoff-evidence/
+          if-no-files-found: warn
+          retention-days: 7
