@@ -22,8 +22,11 @@
 | 独立网页服务 | 本地集成 `833127f` 的干净副本完成根 `setup → build → start`。本机页面 HTTP 200，匿名账户接口 401，首次认领文件已生成。网关和内部原生后端默认仅监听回环。 |
 | 四架构安装器及本地替换 | 同树公开快照 `935033f` 已在 GitHub Actions 实测 macOS arm64、macOS x64、Windows x64、Linux x64 的完整安装包，使用正常安装器或本地替换在同一安装配置中复验 0.1.0 → 0.1.1。 |
 | Apple Silicon 隔离 npm 更新 | 桌面专线 `c71fc39` 加应用宿主 `f08336b` 的完整包实测 0.1.0 → 0.1.2，重组 11 个 npm 分片，保留同一项目与安装标识。错误签名、缺片和安装前重验失败保留旧版。更新探针调用正常引擎。 |
-| macOS x64、Linux x64、Windows x64 隔离 npm 更新 | 另行使用完整测试包、一次性签名材料和 GitHub Actions 运行器的回环仓库演练。Windows 使用真实 Authenticode 校验。 |
+| 带审核应用的标准候选 | 公开快照 `02fa755` 的四种安装器均携带一份科研 ZIP 与十一份系统 tgz，实际安装后以同一隔离配置启动两次。 |
+| Linux x64 隔离 npm 更新 | 公开快照 `02fa755` 通过真实 0.1.0 → 0.1.1，重组十一片。原项目与安装标识保留。错误签名和缺片保留旧版。 |
+| macOS x64 隔离 npm 更新 | 公开快照 `bddbe02` 全部通过，下载十一片并实际重启为 0.1.1，读回原项目及安装标识，已装网关字节匹配目标产物。错误签名和缺片保留旧版。 |
+| Windows x64 隔离 npm 更新 | 公开快照 `fbd53bd` 使用托管运行器测试证书通过 Authenticode，完整下载十一片并退出旧服务。错误签名和缺片保留旧版。作业到达交接安装器的阶段，始终未观察到安装器进程、启动诊断或 0.1.1 网关，自动安装重启未通过。系统原生 NSIS 本地替换已由四架构安装器流水线通过。 |
 
-[四架构安装器](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47502941225) · [带审核应用包和独立 npm 演练](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47505736109)
+[四架构安装器](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47502941225) · [带审核应用包和 Linux npm 演练](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47505736109) · [Intel 更新复验](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47510332888) · [Windows 更新复验](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47510806472)
 
 本阶段交付候选供验收，正式发行暂缓。
