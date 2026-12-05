@@ -14,6 +14,7 @@ import {
 } from '../source/packages/server/src/scimate-release.mjs';
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Run this test on a disposable GitHub Actions runner');
+assert.equal(process.env.SCIMATE_REHEARSAL_RUNNER, 'github-hosted');
 const { platform, arch } = process;
 const win = platform === 'win32';
 const mac = platform === 'darwin';
@@ -207,6 +208,7 @@ try {
   await mkdir(join(scratch, 'prepared'));
   await mkdir(profile, { recursive: false });
   for (const name of prepared) await cp(join(dist, name), join(scratch, 'prepared', name), { recursive: true });
+  if (win) powershell('init');
   const base = await build('0.1.0');
   const next = await build(version);
   if (win) powershell('sign', next);

@@ -1,36 +1,43 @@
 param(
-  [ValidateSet('sign', 'finish-installer', 'cleanup')][string]$Action,
+  [ValidateSet('init', 'sign', 'finish-installer', 'cleanup')][string]$Action,
   [string]$Target,
   [string]$Scratch
 )
 $ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Use only a disposable GitHub Actions Windows runner.' }
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SCIMATE_REHEARSAL_RUNNER -ne 'github-hosted') { throw 'Use only a disposable GitHub Actions Windows runner.' }
 $thumbprintPath = Join-Path $Scratch 'authenticode-test-thumbprint'
-if ($Action -eq 'sign') {
-  $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=SciMate disposable CI update test' `
-    -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddHours(4)
+if ($Action -eq 'init') {
+  Write-Output 'Creating a non-exportable four-hour test signing key in the runner.'
+  $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=SciMate disposable CI update test' -CertStoreLocation Cert:\CurrentUser\My -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddHours(4)
   Set-Content -LiteralPath $thumbprintPath -Value $certificate.Thumbprint
-  $publicOnly = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificate.RawData)
-  foreach ($name in @('Root', 'TrustedPublisher')) {
-    $store = [System.Security.Cryptography.X509Certificates.X509Store]::new($name, 'CurrentUser')
-    try { $store.Open('ReadWrite'); $store.Add($publicOnly) } finally { $store.Close() }
-  }
-  Set-AuthenticodeSignature -LiteralPath $Target -Certificate $certificate -HashAlgorithm SHA256 | Out-Null
-  $signed = Get-AuthenticodeSignature -LiteralPath $Target
-  if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) {
-    throw "Native Authenticode verification rejected the disposable installer: $($signed.Status) $($signed.StatusMessage)"
-  }
-  Write-Output 'Native Authenticode verified the disposable NSIS signature.'
+  $publicPath = Join-Path $Scratch 'authenticode-test-public.cer'
+  Export-Certificate -Cert $certificate -FilePath $publicPath | Out-Null
+  Write-Output 'Installing only the public test certificate in the hosted runner root store.'
+  & certutil.exe -f -addstore Root $publicPath
+  if ($LASTEXITCODE -ne 0) { throw "The hosted runner could not trust the test certificate: $LASTEXITCODE" }
   exit
 }
 if ($Action -eq 'cleanup') {
-  if (Test-Path -LiteralPath $thumbprintPath) {
-    $thumbprint = (Get-Content -LiteralPath $thumbprintPath -Raw).Trim()
-    foreach ($name in @('Root', 'TrustedPublisher')) {
-      Remove-Item -LiteralPath "Cert:\CurrentUser\$name\$thumbprint" -ErrorAction SilentlyContinue
-    }
-    Remove-Item -LiteralPath "Cert:\CurrentUser\My\$thumbprint" -DeleteKey -ErrorAction SilentlyContinue
+  $thumbprint = (Get-Content -LiteralPath $thumbprintPath -Raw).Trim()
+  & certutil.exe -delstore Root $thumbprint | Out-Null
+  Remove-Item -LiteralPath "Cert:\CurrentUser\My\$thumbprint" -DeleteKey -ErrorAction SilentlyContinue
+  exit
+}
+if ($Action -eq 'sign') {
+  $thumbprint = (Get-Content -LiteralPath $thumbprintPath -Raw).Trim()
+  $kits = Join-Path "${env:ProgramFiles(x86)}" 'Windows Kits\10\bin'
+  $tool = Get-ChildItem -LiteralPath $kits -Directory | Sort-Object Name -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } |
+    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if (-not $tool) { throw 'The hosted Windows SDK has no x64 signtool.exe.' }
+  Write-Output 'Signing the complete disposable NSIS update with the Windows SDK.'
+  & $tool sign /s My /sha1 $thumbprint /fd SHA256 $Target
+  if ($LASTEXITCODE -ne 0) { throw "The Windows SDK could not sign the installer: $LASTEXITCODE" }
+  $signed = Get-AuthenticodeSignature -LiteralPath $Target
+  if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.Thumbprint -ne $thumbprint) {
+    throw "Native Authenticode verification rejected the disposable installer: $($signed.Status) $($signed.StatusMessage)"
   }
+  Write-Output 'Native Authenticode verified the disposable NSIS signature.'
   exit
 }
 Add-Type @'

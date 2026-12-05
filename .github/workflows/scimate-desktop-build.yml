@@ -239,6 +239,8 @@ jobs:
       - name: Exercise the desktop updater over npm on loopback
         if: ${{ !inputs.release && inputs.rehearse_npm && matrix.machine != 'darwin-arm64' }}
         shell: bash
+        env:
+          SCIMATE_REHEARSAL_RUNNER: ${{ runner.environment }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             exec xvfb-run -a node scripts/check-desktop-npm-rehearsal.mjs
