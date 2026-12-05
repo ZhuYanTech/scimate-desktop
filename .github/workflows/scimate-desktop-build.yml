@@ -15,6 +15,10 @@ on:
         description: Repeat the Windows runner while the other platforms continue
         type: boolean
         default: false
+      intel_only:
+        description: Repeat the Intel Mac runner while the other platforms continue
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,6 +103,8 @@ jobs:
         include: >-
           ${{ fromJSON(inputs.windows_only &&
           '[{"runner":"windows-2025","target":"win32-x64","machine":"win32-x64","environment":"desktop-windows-signing"}]' ||
+          inputs.intel_only &&
+          '[{"runner":"macos-15-intel","target":"darwin-x64","machine":"darwin-x64","environment":"desktop-apple-signing"}]' ||
           '[
             {"runner":"macos-15","target":"darwin-arm64","machine":"darwin-arm64","environment":"desktop-apple-signing"},
             {"runner":"macos-15-intel","target":"darwin-x64","machine":"darwin-x64","environment":"desktop-apple-signing"},
