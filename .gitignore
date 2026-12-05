@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+/app/.data*/
+/app/.*-qa*/
+/app/.reset-backup*/
+*.log
+.env
+.env.local
+
+/artifacts/
+
+/extensions/*/dist/
+/source/packages/web/public/scimate-browser-extension.zip

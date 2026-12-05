@@ -1,0 +1,77 @@
+[
+  {
+    "id": "models",
+    "key": "system_agent/models",
+    "path": "/models",
+    "zh": "查看模型、提供方及可用配置。",
+    "en": "Browse models, providers and their configuration."
+  },
+  {
+    "id": "plugins",
+    "key": "system_agent/plugins",
+    "path": "/plugins",
+    "zh": "浏览插件市场，为智能体添加技能和工作台。",
+    "en": "Browse plugins and add skills and workbenches to agents."
+  },
+  {
+    "id": "machines",
+    "key": "system_agent/machines",
+    "path": "/machines",
+    "zh": "连接远程机器，查看连接状态与可用资源。",
+    "en": "Connect remote machines and inspect their available resources."
+  },
+  {
+    "id": "usage",
+    "key": "system_agent/usage",
+    "path": "/usage",
+    "zh": "按项目查看模型用量、成本与异常记录。",
+    "en": "Inspect project usage, model costs and errors."
+  },
+  {
+    "id": "tasks",
+    "key": "system_agent/tasks",
+    "path": "/tasks",
+    "apiPrefix": "/api/me/tasks",
+    "zh": "查看正在运行的会话、进程及其资源用量。",
+    "en": "Inspect running sessions, processes and their resource usage."
+  },
+  {
+    "id": "session-tools-terminal",
+    "key": "system_agent/session-tools-terminal",
+    "path": "/session-tools/terminal",
+    "zh": "查看项目的终端目录，返回对应的会话。",
+    "en": "Find project terminals and return to their sessions."
+  },
+  {
+    "id": "session-tools-builtin-browser",
+    "key": "system_agent/session-tools-builtin-browser",
+    "path": "/session-tools/builtin-browser",
+    "zh": "浏览项目内的浏览器资源，继续已有会话。",
+    "en": "Find browser resources and resume their sessions."
+  },
+  {
+    "id": "benchmark",
+    "key": "default_agent/benchmark",
+    "path": "/benchmark",
+    "zh": "管理评测任务，比较智能体在不同运行中的表现。",
+    "en": "Manage evaluations and compare agent performance across runs."
+  },
+  {
+    "id": "slides",
+    "key": "default_agent/slides",
+    "zh": "和智能体一起创建、编辑和演示幻灯片。",
+    "en": "Create, edit and present slides with your agent."
+  },
+  {
+    "id": "images",
+    "key": "default_agent/images",
+    "zh": "与智能体协作生成和编辑项目图像。",
+    "en": "Generate and edit images with your agent."
+  },
+  {
+    "id": "support",
+    "key": "penguin_support/support",
+    "zh": "查询产品用法，在客服工作台跟进问题。",
+    "en": "Look up product guidance and follow up on support questions."
+  }
+]

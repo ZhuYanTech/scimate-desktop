@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@prismshadow/penguin-server/api": ["../server/src/api/types.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

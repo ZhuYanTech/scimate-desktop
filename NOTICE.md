@@ -1,0 +1,7 @@
+# Zhuyan SciMate distribution notices
+
+Zhuyan SciMate is distributed by ZhuYanTech. Its upstream PenguinHarness code is Copyright 2026 Prism Shadow and is licensed under [Apache License 2.0](source/LICENSE). The upstream baseline is [PenguinHarness 0.2.21, commit 6e3b4adc](https://github.com/Prism-Shadow/penguin-harness/commit/6e3b4adc6600857ffca1512f00b08d93aea3b2cc). Read the [upstream third-party notices](source/THIRD-PARTY-NOTICES.md) and the individual notices beside bundled code, artwork and fonts.
+
+ZhuYanTech adapts that baseline for SciMate's branding, workspace and organization access, project applications, service gateway, plugin delivery, desktop packaging and updates. The SciMate names and logos identify this distribution. The upstream names identify their respective suppliers. The Frost theme uses the existing Noto Sans SC family under the [SIL Open Font License](source/packages/ui/src/fonts/LICENSES/noto-sans-sc.txt). MiSans preferences from existing profiles resolve to locally installed MiSans when available.
+
+Desktop archives contain third-party runtimes and related notices. Their exact locked sources and checksums are recorded in the dependency lockfiles and packaging scripts. See the [Agent State Git sources](source/plugins/agent-state-git/src/pack/sources.json) and the [Git for Windows releases](https://github.com/git-for-windows/git/releases) for the corresponding Git sources.

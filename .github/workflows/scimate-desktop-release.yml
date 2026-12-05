@@ -1,0 +1,164 @@
+name: SciMate desktop release
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        required: true
+        type: choice
+        options: [prepare, prepare-npm, publish-candidate, promote, withdraw]
+      prepared_run:
+        description: Successful signed installer prepare run ID for prepare-npm or publish-candidate
+        type: string
+      expected_latest:
+        description: Exact active SciMate version or '-' when the channel is disabled
+        type: string
+      restore_version:
+        description: Prior verified version or '-' to disable the stable channel
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scimate-desktop-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      source_time: ${{ steps.check.outputs.source_time }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        shell: bash
+        run: |
+          if test "$GITHUB_REPOSITORY" != ZhuYanTech/scimate-desktop || test "$GITHUB_REF_PROTECTED" != true; then
+            echo "::error::Use a protected release tag in ZhuYanTech/scimate-desktop."
+            exit 1
+          fi
+          version="$(node -p 'require("./package.json").version')"
+          [[ "$version" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]
+          test "$GITHUB_REF" = "refs/tags/v$version"
+          git merge-base --is-ancestor HEAD origin/main
+          SCIMATE_DESKTOP_KIND=release node -e 'require("./app/desktop/build-config.cjs").desktopBuildConfig()'
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "source_time=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    if: inputs.operation == 'prepare'
+    needs: gate
+    uses: ./.github/workflows/scimate-desktop-build.yml
+    with:
+      release: true
+    secrets: inherit
+
+  publish-candidate:
+    if: inputs.operation == 'prepare-npm' || inputs.operation == 'publish-candidate'
+    needs: gate
+    runs-on: ubuntu-24.04
+    environment: desktop-npm-release
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      SOURCE_TIME: ${{ needs.gate.outputs.source_time }}
+      PREPARED_RUN: ${{ inputs.prepared_run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify signed installer provenance
+        shell: bash
+        run: |
+          [[ "$PREPARED_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREPARED_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg ref "v$VERSION" '
+              .conclusion == "success" and .head_sha == $sha and .head_branch == $ref and
+              (.path | split("@")[0]) == ".github/workflows/scimate-desktop-release.yml"'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.prepared_run }}
+          github-token: ${{ github.token }}
+          pattern: installer-*
+          merge-multiple: true
+          path: installers
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm install -g npm@11.21.0
+      - name: Verify the complete installer set and sign the manifest
+        env:
+          SCIMATE_UPDATE_SIGNING_KEY: ${{ secrets.SCIMATE_UPDATE_SIGNING_KEY }}
+        run: node scripts/scimate-npm-release.mjs prepare "$VERSION" installers npm-packages "$SOURCE_TIME"
+      - name: Identify the exact archives for first publication
+        if: inputs.operation == 'prepare-npm'
+        run: node scripts/scimate-npm-release.mjs first-publish npm-packages > npm-packages/first-publication.txt
+      - name: Retain first-publication archives for the package owner
+        if: inputs.operation == 'prepare-npm'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-first-publication-0.1.0
+          path: |
+            npm-packages/zhuyan-tech-scimate-desktop-0.1.0.tgz
+            npm-packages/zhuyan-tech-scimate-desktop-payload-0.1.0.tgz
+            npm-packages/envelope.json
+            npm-packages/first-publication.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish immutable npm versions and read back every artifact anonymously
+        if: inputs.operation == 'publish-candidate'
+        run: |
+          node scripts/scimate-npm-release.mjs publish npm-packages
+          node scripts/scimate-npm-release.mjs verify "$VERSION"
+      - name: Stage matching GitHub release assets
+        if: inputs.operation == 'publish-candidate'
+        run: |
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --verify-tag --draft --generate-notes --title "Zhuyan SciMate $VERSION"
+          fi
+          node scripts/scimate-npm-release.mjs github-assets "$VERSION" installers/* npm-packages/envelope.json npm-packages/SHA256SUMS.desktop
+
+  channel:
+    if: inputs.operation == 'promote' || inputs.operation == 'withdraw'
+    needs: gate
+    runs-on: ubuntu-24.04
+    environment: desktop-npm-release
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      EXPECTED: ${{ inputs.expected_latest }}
+      RESTORE: ${{ inputs.restore_version }}
+      OPERATION: ${{ inputs.operation }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm install -g npm@11.21.0
+      - name: Change npm latest and confirm anonymously
+        run: |
+          if [ "$OPERATION" = promote ]; then
+            node scripts/scimate-npm-release.mjs github-assets "$VERSION"
+            gh release edit "v$VERSION" --draft=false --latest=false
+            node scripts/scimate-npm-release.mjs promote "$VERSION" "$EXPECTED"
+          else
+            test "$EXPECTED" = "$VERSION"
+            node scripts/scimate-npm-release.mjs withdraw "$RESTORE" "$EXPECTED"
+          fi

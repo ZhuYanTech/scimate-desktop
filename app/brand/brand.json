@@ -1,0 +1,13 @@
+{
+  "name": "Zhuyan SciMate",
+  "shortName": "SciMate",
+  "description": "Personal and organization workspaces",
+  "icons": {
+    "16": "/brand/scimate-16-606e2915d7.png",
+    "32": "/brand/scimate-32-4fef197cd5.png",
+    "128": "/brand/scimate-128-5495b79c07.png",
+    "192": "/brand/scimate-192-0d3e4cb34e.png",
+    "512": "/brand/scimate-512-1fa1b5d2fa.png"
+  },
+  "upstreamRepository": "https://github.com/Prism-Shadow/penguin-harness"
+}

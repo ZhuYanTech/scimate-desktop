@@ -1,0 +1,20 @@
+{
+  "name": "research-workspace",
+  "version": "1.1.2",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "type": "module",
+  "scimate": {
+    "api": 1,
+    "title": "Research projects",
+    "titleZh": "科研项目",
+    "storage": {
+      "file": "research.sqlite",
+      "table": "boards"
+    }
+  },
+  "description": "Plan research questions, assign tasks and track milestone deliverables by project stage.",
+  "descriptionZh": "按研究阶段维护方案、指派任务，追踪里程碑交付物与产出。"
+}

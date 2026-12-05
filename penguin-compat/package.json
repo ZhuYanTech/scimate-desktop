@@ -1,0 +1,9 @@
+{
+  "name": "scimate-penguin-compat",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@prismshadow/penguin-cli": "0.2.20",
+    "typescript": "5.9.3"
+  }
+}

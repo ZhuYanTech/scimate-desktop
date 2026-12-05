@@ -1,0 +1,19 @@
+{
+  "name": "zhuyan-scimate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zhuyan SciMate 个人与组织工作台。app 为定制服务，source 为原生源码。",
+  "scripts": {
+    "setup": "sh scripts/workspace.sh setup",
+    "admin:reset-password": "sh scripts/workspace.sh admin:reset-password",
+    "dev": "sh scripts/workspace.sh dev",
+    "build": "sh scripts/workspace.sh build",
+    "start": "sh scripts/workspace.sh start",
+    "build:compat": "sh scripts/workspace.sh build:compat",
+    "start:compat": "PENGUIN_COMPANY_WEB_DIST=app/.data/company-web-dist sh scripts/workspace.sh start",
+    "setup:compat": "sh scripts/workspace.sh setup:compat",
+    "desktop:pack": "sh scripts/desktop-pack.sh",
+    "desktop": "open \"artifacts/desktop/Zhuyan SciMate.app\""
+  },
+  "penguinUpstreamCommit": "6e3b4adc6600857ffca1512f00b08d93aea3b2cc"
+}
