@@ -14,7 +14,8 @@ if (lstatSync(brandLink).isFile() && readFileSync(brandLink, 'utf8').trim() === 
 const facts = checkoutFacts();
 const buildEnv = {...process.env, PENGUIN_BUILD_JS_ONLY:process.env.PENGUIN_BUILD_JS_ONLY === '0' ? '0' : '1', SCIMATE_PRODUCT_CLI:'1'};
 if (facts) buildEnv.SCIMATE_COMPILE_GIT = JSON.stringify(facts);
-const result = spawnSync('pnpm', [
+const pnpm = fileURLToPath(new URL('../penguin-local/node_modules/pnpm/bin/pnpm.cjs', import.meta.url));
+const result = spawnSync(process.execPath, [pnpm,
   '--filter', '@prismshadow/penguin-cli...',
   '--filter', '@prismshadow/penguin-server...',
   '--filter', '@prismshadow/penguin-web^...',

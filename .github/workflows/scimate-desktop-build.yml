@@ -16,6 +16,44 @@ permissions:
   contents: read
 
 jobs:
+  reviewed-apps:
+    if: inputs.release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ZhuYanTech/scimate-apps
+          ref: 09780842d3f9018f21dad925fda6bcacd8da7558
+          path: reviewed-app-source
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Rebuild the reviewed application release
+        working-directory: reviewed-app-source
+        run: |
+          npm install --global npm@11.20.0 --ignore-scripts
+          npm ci --ignore-scripts
+          npm ci --prefix apps/research-pm --ignore-scripts
+          npm run build:system
+          npm --prefix apps/research-pm run build
+          npm --prefix apps/research-pm run pack:app
+          node scripts/prepare-release.mjs
+      - name: Match the actual reviewed manifest and stage all app catalog files
+        run: |
+          node scripts/stage-reviewed-app-release.mjs reviewed-app-source/dist/release reviewed-app-catalogs \
+            7efa18d993d99a3ade02b46526b48f5b62553c81f86c464074b937ae7e55d423
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-app-catalogs
+          path: reviewed-app-catalogs/
+          if-no-files-found: error
+          retention-days: 7
+
   portable-pty:
     strategy:
       fail-fast: false
@@ -49,7 +87,8 @@ jobs:
           retention-days: 7
 
   installer:
-    needs: portable-pty
+    needs: [portable-pty, reviewed-apps]
+    if: ${{ !cancelled() && needs.portable-pty.result == 'success' && (!inputs.release || needs.reviewed-apps.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -107,10 +146,17 @@ jobs:
           curl -fsSL --retry 4 "$url/$archive" -o "$RUNNER_TEMP/$archive"
           printf '%s  %s\n' f48e2d2dc74a24454adc6d8fd0ac25bf9c2386f19cfb06202b9465aaad4f9f05 "$RUNNER_TEMP/$archive" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/$archive" -d source/packages/desktop/build/minigit
+      - uses: actions/download-artifact@v4
+        if: inputs.release
+        with:
+          name: reviewed-app-catalogs
+          path: reviewed-app-catalogs
       - name: Build the application and check its payload
         shell: bash
         run: |
           export SCIMATE_PTY_DIR="$PWD/portable-pty"
+          export SCIMATE_BUNDLED_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
+          export SCIMATE_BUNDLED_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
           sh scripts/build-desktop.sh prepare
       - name: Prepare notarization key
         if: runner.os == 'macOS' && inputs.release
