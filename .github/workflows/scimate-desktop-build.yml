@@ -178,6 +178,7 @@ jobs:
           grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/scimate-notary.p8"
           echo "APPLE_API_KEY=$RUNNER_TEMP/scimate-notary.p8" >> "$GITHUB_ENV"
       - name: Package and verify the installer
+        if: ${{ inputs.release || !inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only) }}
         shell: bash
         env:
           CSC_LINK: ${{ runner.os == 'macOS' && inputs.release && secrets.APPLE_CSC_LINK || '' }}
@@ -212,7 +213,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Retain candidate installer
-        if: '!inputs.release'
+        if: ${{ !inputs.release && (!inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only)) }}
         uses: actions/upload-artifact@v4
         with:
           name: candidate-${{ matrix.target }}
@@ -222,7 +223,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Install and start the candidate with an isolated profile
-        if: '!inputs.release && !inputs.rehearse_upgrade'
+        if: ${{ !inputs.release && !inputs.rehearse_upgrade && (!inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only)) }}
         shell: bash
         run: node scripts/check-desktop-candidate.mjs
       - name: Rehearse upgrading the installed candidate in an isolated profile

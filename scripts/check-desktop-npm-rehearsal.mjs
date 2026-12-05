@@ -88,7 +88,7 @@ async function build(buildVersion) {
   run(shell, ['scripts/build-desktop.sh', 'pack'], { env: mac ? { ...env, CI: 'false' } : env });
   const file = join(scratch, buildVersion + '-' + artifactNames[target]);
   await copyFile(join(output, artifactNames[target]), file);
-  return file;
+  return { file, gateway: await hash(join(dist, 'gateway.js')) };
 }
 
 async function releaseArtifact(file) {
@@ -211,26 +211,28 @@ try {
   if (win) powershell('init');
   const base = await build('0.1.0');
   const next = await build(version);
-  if (win) powershell('sign', next);
-  const released = await releaseArtifact(next);
-  console.log('NPM-INPUT ' + JSON.stringify({ target, baseSha256: await hash(base), updateSha256: released.sha256, shards: released.chunks.length }));
+  if (win) powershell('sign', next.file);
+  const released = await releaseArtifact(next.file);
+  const baseSha256 = await hash(base.file);
+  console.log('NPM-INPUT ' + JSON.stringify({ target, baseSha256, updateSha256: released.sha256, shards: released.chunks.length }));
 
   if (mac) {
-    run('/usr/bin/ditto', ['-x', '-k', base, scratch]);
+    run('/usr/bin/ditto', ['-x', '-k', base.file, scratch]);
     const bundle = join(scratch, product + '.app');
     installed = join(bundle, 'Contents', 'MacOS', product);
-    programIdentity = join(bundle, 'Contents', 'Resources', 'app', 'dist', 'main.js');
+    programIdentity = join(bundle, 'Contents', 'Resources', 'app', 'dist', 'gateway.js');
   } else if (win) {
     const program = join(scratch, 'program');
     await mkdir(program);
-    run(base, ['/S', '/currentuser', '/D=' + program]);
+    run(base.file, ['/S', '/currentuser', '/D=' + program]);
     installed = join(program, product + '.exe');
-    programIdentity = join(program, 'resources', 'app', 'dist', 'main.js');
+    programIdentity = join(program, 'resources', 'app', 'dist', 'gateway.js');
   } else {
-    installed = base;
-    programIdentity = base;
+    installed = base.file;
+    programIdentity = base.file;
   }
   const original = await hash(programIdentity);
+  assert.equal(original, platform === 'linux' ? baseSha256 : base.gateway);
   const releaseGate = holdRegistry();
   const invalid = launch(installed);
   let identity;
@@ -278,8 +280,9 @@ try {
     const { projects } = await restarted.request('/api/projects');
     assert.deepEqual(projects.find(row => row.projectId === project.projectId)?.name, project.name);
     assert.equal((await readFile(join(data, 'install-id'), 'utf8')).trim(), identity);
-    assert.notEqual(await hash(programIdentity), original);
-    if (platform === 'linux') assert.equal(await hash(installed), released.sha256);
+    const expected = platform === 'linux' ? released.sha256 : next.gateway;
+    assert.equal(await hash(programIdentity), expected);
+    assert.notEqual(expected, original);
     console.log('NPM-UPGRADE-PASS ' + JSON.stringify({ platform, arch, version, projectId: project.projectId,
       installIdPreserved: true, oldServerPid: old.pid, newServerPid: restarted.pid, shards: released.chunks.length }));
   } finally {
