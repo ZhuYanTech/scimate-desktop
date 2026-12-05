@@ -55,7 +55,7 @@ $sent = 0
 $deadline = [DateTime]::UtcNow.AddSeconds(85)
 while ([DateTime]::UtcNow -lt $deadline) {
   $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'scimate-desktop-win32-x64.exe'" |
-    Where-Object { $_.ExecutablePath -like $staged })
+    Where-Object { $_.ExecutablePath -like $staged -or $_.CommandLine -match '(?i)\s--updated(?:\s|$)' })
   if ($processes.Count -eq 0 -and $seen) {
     Write-Output "Native NSIS updater exited after $sent confirmation clicks."
     exit

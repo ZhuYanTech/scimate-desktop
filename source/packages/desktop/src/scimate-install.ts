@@ -20,18 +20,34 @@ function startDetached(file: string, args: string[], cwd: string) {
   child.unref();
 }
 
-function startWindowsInstaller(file: string) {
+function startWindowsInstaller(file: string, fixture: boolean) {
   const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const script = `
 $ErrorActionPreference = 'Stop'
-Wait-Process -Id $env:SCIMATE_INSTALLER_PARENT -ErrorAction SilentlyContinue
-Start-Process -FilePath $env:SCIMATE_INSTALLER_FILE -ArgumentList '--updated --force-run'
+function WriteFixtureTrace($message) {
+  if ($env:SCIMATE_FIXTURE_INSTALLER_TRACE) {
+    Add-Content -LiteralPath $env:SCIMATE_FIXTURE_INSTALLER_TRACE -Value $message
+  }
+}
+try {
+  WriteFixtureTrace 'Waiting for the old desktop process.'
+  Wait-Process -Id $env:SCIMATE_INSTALLER_PARENT -ErrorAction SilentlyContinue
+  $installer = Start-Process -FilePath $env:SCIMATE_INSTALLER_FILE -ArgumentList '--updated --force-run' -PassThru
+  WriteFixtureTrace "Started native installer PID $($installer.Id)."
+} catch {
+  WriteFixtureTrace $_.Exception.Message
+  throw
+}
 `;
   const child = spawn(powershell, [
     "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
   ], {
     cwd: dirname(file), detached: true, stdio: "ignore", windowsHide: true,
-    env: { ...process.env, SCIMATE_INSTALLER_PARENT: String(process.pid), SCIMATE_INSTALLER_FILE: file },
+    env: {
+      ...process.env, SCIMATE_INSTALLER_PARENT: String(process.pid), SCIMATE_INSTALLER_FILE: file,
+      SCIMATE_FIXTURE_INSTALLER_TRACE: fixture && process.env.SCIMATE_DESKTOP_DIR
+        ? join(process.env.SCIMATE_DESKTOP_DIR, "windows-installer-launch.txt") : "",
+    },
   });
   child.on("error", error => console.error("SciMate NSIS launcher failed", error));
   child.unref();
@@ -161,7 +177,7 @@ export async function prepareInstall(file: string, artifact: ReleaseArtifact, ve
       // NSIS handles the existing per-machine/per-user registry entry and its own elevation.
       // Keep the installer away from the old program directory the uninstaller replaces.
       return {
-        launch: () => startWindowsInstaller(installer),
+        launch: () => startWindowsInstaller(installer, fixture),
         cancel: async () => {},
       };
     default:

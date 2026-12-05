@@ -64,9 +64,13 @@ function run(file, args, options = {}) {
   return result.stdout;
 }
 
-function powershell(action, file = 'unused') {
-  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
-    'scripts/check-desktop-test-authenticode.ps1', '-Action', action, '-Target', file, '-Scratch', scratch]);
+function powershellArgs(action, file = 'unused') {
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
+    'scripts/check-desktop-test-authenticode.ps1', '-Action', action, '-Target', file, '-Scratch', scratch];
+}
+
+function powershell(action, file) {
+  return run('powershell.exe', powershellArgs(action, file));
 }
 
 async function hash(file) {
@@ -274,8 +278,11 @@ try {
   assert.equal(requests.size, released.chunks.length);
 
   const releaseNew = holdRegistry();
+  const nativeDialog = win ? spawn('powershell.exe', powershellArgs('finish-installer', profile), {
+    stdio: 'inherit', windowsHide: true,
+  }) : null;
+  nativeDialog?.once('error', error => console.error('Native installer dialog observer:', error.message));
   try {
-    if (win) powershell('finish-installer', profile);
     const restarted = await gateway(version, old.pid);
     const { projects } = await restarted.request('/api/projects');
     assert.deepEqual(projects.find(row => row.projectId === project.projectId)?.name, project.name);
@@ -286,6 +293,11 @@ try {
     console.log('NPM-UPGRADE-PASS ' + JSON.stringify({ platform, arch, version, projectId: project.projectId,
       installIdPreserved: true, oldServerPid: old.pid, newServerPid: restarted.pid, shards: released.chunks.length }));
   } finally {
+    if (nativeDialog?.exitCode === null) nativeDialog.kill();
+    if (win) {
+      const trace = join(profile, 'windows-installer-launch.txt');
+      console.log('Windows updater launcher:', existsSync(trace) ? await readFile(trace, 'utf8') : 'no launch trace');
+    }
     releaseNew();
   }
   if (!win) await until(() => !existsSync(join(data, 'server.lock')), 'Updated application did not release its data lock');
