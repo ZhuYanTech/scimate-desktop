@@ -78,8 +78,13 @@ if [ "$SCIMATE_DESKTOP_KIND" = release ] &&
 fi
 case "$platform" in
   darwin)
+    case "$arch" in
+      arm64) mac_arch=arm64 ;;
+      x64) mac_arch=x86_64 ;;
+      *) exit 2 ;;
+    esac
     mkdir -p build/generated
-    /usr/bin/cc -Wall -Wextra -Werror -arch "$arch" ../../../scripts/publish-macos-bundle.c -o build/generated/replace-bundle
+    /usr/bin/cc -Wall -Wextra -Werror -arch "$mac_arch" ../../../scripts/publish-macos-bundle.c -o build/generated/replace-bundle
     target=dir
     if [ "$SCIMATE_DESKTOP_KIND" = release ] || [ "${CI:-}" = true ]; then target=dmg; fi
     pnpm exec electron-builder --mac "$target" "--$arch" --publish never --config ../../../app/desktop/electron-builder.cjs
