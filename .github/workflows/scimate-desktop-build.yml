@@ -11,6 +11,10 @@ on:
         description: Build a disposable 0.1.1 and exercise upgrading the unsigned 0.1.0 installer
         type: boolean
         default: true
+      rehearse_npm:
+        description: Exercise the actual desktop updater against a localhost npm registry
+        type: boolean
+        default: false
       windows_only:
         description: Repeat the Windows runner while the other platforms continue
         type: boolean
@@ -25,7 +29,6 @@ permissions:
 
 jobs:
   reviewed-apps:
-    if: inputs.release
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -96,7 +99,7 @@ jobs:
 
   installer:
     needs: [portable-pty, reviewed-apps]
-    if: ${{ !cancelled() && needs.portable-pty.result == 'success' && (!inputs.release || needs.reviewed-apps.result == 'success') }}
+    if: ${{ !cancelled() && needs.portable-pty.result == 'success' && needs.reviewed-apps.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -149,7 +152,6 @@ jobs:
           printf '%s  %s\n' f48e2d2dc74a24454adc6d8fd0ac25bf9c2386f19cfb06202b9465aaad4f9f05 "$RUNNER_TEMP/$archive" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/$archive" -d source/packages/desktop/build/minigit
       - uses: actions/download-artifact@v4
-        if: inputs.release
         with:
           name: reviewed-app-catalogs
           path: reviewed-app-catalogs
@@ -159,7 +161,11 @@ jobs:
           export SCIMATE_PTY_DIR="$PWD/portable-pty"
           export SCIMATE_BUNDLED_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
           export SCIMATE_BUNDLED_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
+          export SCIMATE_APP_CATALOG="$SCIMATE_BUNDLED_APP_CATALOG"
+          export SCIMATE_SYSTEM_APP_CATALOG="$SCIMATE_BUNDLED_SYSTEM_APP_CATALOG"
           sh scripts/build-desktop.sh prepare
+          test "$(find source/packages/desktop/dist/app-catalog -name '*.zip' | wc -l)" -eq 1
+          test "$(find source/packages/desktop/dist/system-app-catalog -name '*.tgz' | wc -l)" -eq 11
       - name: Prepare notarization key
         if: runner.os == 'macOS' && inputs.release
         shell: bash
@@ -220,11 +226,21 @@ jobs:
         shell: bash
         run: node scripts/check-desktop-candidate.mjs
       - name: Rehearse upgrading the installed candidate in an isolated profile
-        if: '!inputs.release && inputs.rehearse_upgrade'
+        if: '!inputs.release && inputs.rehearse_upgrade && !inputs.rehearse_npm'
         shell: bash
         run: |
           export SCIMATE_PTY_DIR="$PWD/portable-pty"
           node -e 'const fs=require("node:fs"); const p="./package.json"; const pkg=require(p); if (pkg.version !== "0.1.0") process.exit(1); pkg.version="0.1.1"; fs.writeFileSync(p,JSON.stringify(pkg,null,2)+"\n")'
           mv source/packages/desktop/out "$RUNNER_TEMP/scimate-base-installer"
+          export SCIMATE_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
+          export SCIMATE_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
           sh scripts/build-desktop.sh
           node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer"
+      - name: Exercise the desktop updater over npm on loopback
+        if: ${{ !inputs.release && inputs.rehearse_npm && matrix.machine != 'darwin-arm64' }}
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            exec xvfb-run -a node scripts/check-desktop-npm-rehearsal.mjs
+          fi
+          node scripts/check-desktop-npm-rehearsal.mjs
