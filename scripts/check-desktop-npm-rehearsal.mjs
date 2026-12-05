@@ -83,7 +83,8 @@ async function build(buildVersion) {
   run(process.execPath, [pnpm, '--dir', desktop, 'build'], { env });
   for (const name of prepared) await cp(join(scratch, 'prepared', name), join(dist, name), { recursive: true });
   await rm(output, { recursive: true, force: true });
-  run(shell, ['scripts/build-desktop.sh', 'pack'], { env });
+  // The Intel Mac updater consumes the full ZIP. Standard CI already shipped its DMG.
+  run(shell, ['scripts/build-desktop.sh', 'pack'], { env: mac ? { ...env, CI: 'false' } : env });
   const file = join(scratch, buildVersion + '-' + artifactNames[target]);
   await copyFile(join(output, artifactNames[target]), file);
   return file;

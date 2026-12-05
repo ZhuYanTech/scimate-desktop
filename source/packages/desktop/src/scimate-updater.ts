@@ -233,7 +233,11 @@ export function cancelUpdateQuit() {
 /** Drives the same updater commands against a disposable registry from an isolated build. */
 export function runFixtureUpdaterProbe() {
   if (!fixture || process.env.SCIMATE_DESKTOP_UPDATE_PROBE !== "1" || !process.env.SCIMATE_DESKTOP_DIR) return;
+  let previousState: DesktopUpdateStatus["state"] | undefined;
   onUpdaterStatus(next => {
+    const changed = previousState !== next.state;
+    previousState = next.state;
+    if (!changed && next.state !== "downloading") return;
     process.stdout.write(`SCIMATE-UPGRADE-PROBE ${JSON.stringify(next)}\n`);
     if (next.state === "available") queueMicrotask(() => handleUpdaterCommand("download"));
     else if (next.state === "downloaded") queueMicrotask(() => handleUpdaterCommand("install"));
