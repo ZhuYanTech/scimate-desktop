@@ -11,6 +11,10 @@ on:
         description: Build a disposable 0.1.1 and exercise upgrading the unsigned 0.1.0 installer
         type: boolean
         default: true
+      windows_only:
+        description: Repeat the Windows runner while the other platforms continue
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,23 +96,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            target: darwin-arm64
-            machine: darwin-arm64
-            environment: desktop-apple-signing
-          - runner: macos-15-intel
-            target: darwin-x64
-            machine: darwin-x64
-            environment: desktop-apple-signing
-          - runner: windows-2025
-            target: win32-x64
-            machine: win32-x64
-            environment: desktop-windows-signing
-          - runner: ubuntu-24.04
-            target: linux-x86_64
-            machine: linux-x64
-            environment: desktop-release-build
+        include: >-
+          ${{ fromJSON(inputs.windows_only &&
+          '[{"runner":"windows-2025","target":"win32-x64","machine":"win32-x64","environment":"desktop-windows-signing"}]' ||
+          '[
+            {"runner":"macos-15","target":"darwin-arm64","machine":"darwin-arm64","environment":"desktop-apple-signing"},
+            {"runner":"macos-15-intel","target":"darwin-x64","machine":"darwin-x64","environment":"desktop-apple-signing"},
+            {"runner":"windows-2025","target":"win32-x64","machine":"win32-x64","environment":"desktop-windows-signing"},
+            {"runner":"ubuntu-24.04","target":"linux-x86_64","machine":"linux-x64","environment":"desktop-release-build"}
+          ]') }}
     runs-on: ${{ matrix.runner }}
     environment: ${{ inputs.release && matrix.environment || 'desktop-candidate-build' }}
     env:

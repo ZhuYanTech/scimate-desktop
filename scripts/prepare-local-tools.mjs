@@ -7,4 +7,6 @@ if (process.platform === 'win32') {
   writeFileSync(new URL('.bin/node', modules),
     '#!/bin/sh\nexec "$(dirname "$0")/../node/bin/node.exe" "$@"\n');
   writeFileSync(new URL('.bin/node.cmd', modules), '@"%~dp0\\..\\node\\bin\\node.exe" %*\r\n');
+  writeFileSync(new URL('.bin/pnpm.cmd', modules),
+    '@"%~dp0\\..\\node\\bin\\node.exe" "%~dp0\\..\\pnpm\\bin\\pnpm.mjs" %*\r\n');
 }
