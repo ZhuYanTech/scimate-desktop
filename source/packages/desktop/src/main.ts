@@ -961,6 +961,7 @@ if (!useInstalledProfile() || !app.requestSingleInstanceLock()) {
   onLeaving(app, electronUpdater, () => {
     quitting = true;
   });
+  let waitingForUpdateHandoff = false;
   app.on("will-quit", (event) => {
     // Nulling the tray keeps the second pass (after the stop) from destroying it twice.
     tray?.dispose();
@@ -972,7 +973,21 @@ if (!useInstalledProfile() || !app.requestSingleInstanceLock()) {
       stopPromise = stopEmbeddedServer(running).finally(() => app.quit());
       return;
     }
-    finishUpdateOnQuit();
+    if (waitingForUpdateHandoff) {
+      event.preventDefault();
+      return;
+    }
+    const handoff = finishUpdateOnQuit();
+    if (handoff) {
+      event.preventDefault();
+      waitingForUpdateHandoff = true;
+      void handoff.catch(error => logLine(`[updater] Windows installer launch failed: ${String(error)}`))
+        .finally(() => {
+          waitingForUpdateHandoff = false;
+          app.quit();
+        });
+      return;
+    }
     stopDesktopLog();
   });
 

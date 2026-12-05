@@ -1,10 +1,34 @@
 param(
-  [ValidateSet('init', 'sign', 'finish-installer', 'cleanup')][string]$Action,
+  [ValidateSet('init', 'sign', 'observe-installer', 'cleanup')][string]$Action,
   [string]$Target,
   [string]$Scratch
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SCIMATE_REHEARSAL_RUNNER -ne 'github-hosted') { throw 'Use only a disposable GitHub Actions Windows runner.' }
+if ($Action -eq 'observe-installer') {
+  $log = Join-Path $Target 'logs\desktop.log'
+  $deadline = [DateTime]::UtcNow.AddSeconds(55)
+  while ([DateTime]::UtcNow -lt $deadline) {
+    $line = Get-Content -LiteralPath $log -Tail 100 -ErrorAction SilentlyContinue |
+      Select-String '\[updater\] Windows installer PID (\d+)' | Select-Object -Last 1
+    if ($line) {
+      $installerId = [int]$line.Matches[0].Groups[1].Value
+      $installer = Get-Process -Id $installerId
+      $expected = Join-Path $Target 'updates\scimate-update-*\scimate-desktop-win32-x64.exe'
+      if ($installer.Path -notlike $expected) { throw "Unexpected process at installer PID $installerId." }
+      $null = $installer.Handle
+      Write-Output "Observed native NSIS installer PID $installerId."
+      if (-not $installer.WaitForExit(90000)) { throw "NSIS installer PID $installerId did not exit." }
+      $result = [ordered]@{ installerPid = $installerId; exitCode = $installer.ExitCode }
+      $result | ConvertTo-Json | Set-Content -Encoding utf8 -LiteralPath 'windows-npm-evidence/installer-process.json'
+      Write-Output "Native NSIS installer PID $installerId exited $($installer.ExitCode)."
+      if ($installer.ExitCode -ne 0) { throw 'The native NSIS installer failed.' }
+      exit
+    }
+    Start-Sleep -Milliseconds 150
+  }
+  throw 'The desktop did not report starting its native NSIS installer.'
+}
 $thumbprintPath = Join-Path $Scratch 'authenticode-test-thumbprint'
 if ($Action -eq 'init') {
   Write-Output 'Creating a non-exportable four-hour test signing key in the runner.'
@@ -40,36 +64,3 @@ if ($Action -eq 'sign') {
   Write-Output 'Native Authenticode verified the disposable NSIS signature.'
   exit
 }
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-public static class SciMateInstallerDialog {
-    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
-    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
-}
-'@
-$staged = Join-Path $Target 'updates\scimate-update-*\scimate-desktop-win32-x64.exe'
-$seen = $false
-$sent = 0
-$deadline = [DateTime]::UtcNow.AddSeconds(85)
-while ([DateTime]::UtcNow -lt $deadline) {
-  $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'scimate-desktop-win32-x64.exe'" |
-    Where-Object { $_.ExecutablePath -like $staged -or $_.CommandLine -match '(?i)\s--updated(?:\s|$)' })
-  if ($processes.Count -eq 0 -and $seen) {
-    Write-Output "Native NSIS updater exited after $sent confirmation clicks."
-    exit
-  }
-  foreach ($entry in $processes) {
-    $seen = $true
-    $process = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
-    if (-not $process -or $process.MainWindowHandle -eq [IntPtr]::Zero) { continue }
-    $button = [SciMateInstallerDialog]::GetDlgItem($process.MainWindowHandle, 1)
-    if ($button -ne [IntPtr]::Zero -and [SciMateInstallerDialog]::IsWindowEnabled($button)) {
-      [SciMateInstallerDialog]::PostMessage($process.MainWindowHandle, 0x111, [IntPtr]1, $button) | Out-Null
-      $sent++
-    }
-  }
-  Start-Sleep -Milliseconds 500
-}
-throw "Timed out waiting for the updater's native NSIS window or exit (installer seen: $seen, clicks: $sent)."

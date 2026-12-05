@@ -26,6 +26,7 @@ const output = join(desktop, 'out');
 const dist = join(desktop, 'dist');
 const shell = win ? 'bash.exe' : 'bash';
 const settings = join(scratch, 'test-build.json');
+const windowsEvidence = resolve('windows-npm-evidence');
 const target = updateArtifact(platform, arch);
 const version = '0.1.1';
 const product = 'Zhuyan SciMate';
@@ -211,6 +212,7 @@ let programIdentity;
 try {
   await mkdir(join(scratch, 'prepared'));
   await mkdir(profile, { recursive: false });
+  if (win) await mkdir(windowsEvidence);
   for (const name of prepared) await cp(join(dist, name), join(scratch, 'prepared', name), { recursive: true });
   if (win) powershell('init');
   const base = await build('0.1.0');
@@ -219,6 +221,11 @@ try {
   const released = await releaseArtifact(next.file);
   const baseSha256 = await hash(base.file);
   console.log('NPM-INPUT ' + JSON.stringify({ target, baseSha256, updateSha256: released.sha256, shards: released.chunks.length }));
+  if (win) {
+    await writeFile(join(windowsEvidence, 'signed-manifest.json'), JSON.stringify(envelope, null, 2) + '\n');
+    await writeFile(join(windowsEvidence, 'ed25519-public-key.txt'), publicKey + '\n');
+    await copyFile(next.file, join(windowsEvidence, 'scimate-desktop-win32-x64-test-update.exe'));
+  }
 
   if (mac) {
     run('/usr/bin/ditto', ['-x', '-k', base.file, scratch]);
@@ -266,6 +273,13 @@ try {
   requests = new Set();
   const releaseOld = holdRegistry();
   const upgrading = launch(installed);
+  const installerObserver = win ? spawn('powershell.exe', powershellArgs('observe-installer', profile), {
+    stdio: 'inherit', windowsHide: true,
+  }) : null;
+  const observedInstaller = installerObserver && new Promise(done => {
+    installerObserver.once('exit', code => done({ code }));
+    installerObserver.once('error', error => done({ error }));
+  });
   let old;
   try {
     old = await gateway('0.1.0');
@@ -278,10 +292,6 @@ try {
   assert.equal(requests.size, released.chunks.length);
 
   const releaseNew = holdRegistry();
-  const nativeDialog = win ? spawn('powershell.exe', powershellArgs('finish-installer', profile), {
-    stdio: 'inherit', windowsHide: true,
-  }) : null;
-  nativeDialog?.once('error', error => console.error('Native installer dialog observer:', error.message));
   try {
     const restarted = await gateway(version, old.pid);
     const { projects } = await restarted.request('/api/projects');
@@ -290,19 +300,27 @@ try {
     const expected = platform === 'linux' ? released.sha256 : next.gateway;
     assert.equal(await hash(programIdentity), expected);
     assert.notEqual(expected, original);
-    console.log('NPM-UPGRADE-PASS ' + JSON.stringify({ platform, arch, version, projectId: project.projectId,
-      installIdPreserved: true, oldServerPid: old.pid, newServerPid: restarted.pid, shards: released.chunks.length }));
+    if (observedInstaller) assert.deepEqual(await observedInstaller, { code: 0 });
+    const result = { platform, arch, version, projectId: project.projectId,
+      installIdPreserved: true, oldServerPid: old.pid, newServerPid: restarted.pid, shards: released.chunks.length,
+      baseSha256, updateSha256: released.sha256 };
+    console.log('NPM-UPGRADE-PASS ' + JSON.stringify(result));
+    if (win) await writeFile(join(windowsEvidence, 'upgrade-result.json'), JSON.stringify(result, null, 2) + '\n');
   } finally {
-    if (nativeDialog?.exitCode === null) nativeDialog.kill();
-    if (win) {
-      const trace = join(profile, 'windows-installer-launch.txt');
-      console.log('Windows updater launcher:', existsSync(trace) ? await readFile(trace, 'utf8') : 'no launch trace');
-    }
+    if (installerObserver?.exitCode === null) installerObserver.kill();
     releaseNew();
   }
   if (!win) await until(() => !existsSync(join(data, 'server.lock')), 'Updated application did not release its data lock');
 } finally {
   registry.closeAllConnections();
   registry.close();
-  if (win && existsSync(join(scratch, 'authenticode-test-thumbprint'))) powershell('cleanup');
+  if (win) {
+    const log = join(profile, 'logs', 'desktop.log');
+    if (existsSync(log)) {
+      const events = (await readFile(log, 'utf8')).split(/\r?\n/).filter(line =>
+        /\[updater\]|starting \(Electron|Received desktop-shutdown|server exited/.test(line));
+      await writeFile(join(windowsEvidence, 'desktop-handoff.txt'), events.join('\n') + '\n');
+    }
+    if (existsSync(join(scratch, 'authenticode-test-thumbprint'))) powershell('cleanup');
+  }
 }

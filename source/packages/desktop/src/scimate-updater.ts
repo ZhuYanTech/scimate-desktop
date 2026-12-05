@@ -218,7 +218,7 @@ export function handleUpdaterCommand(action: DesktopUpdaterCommandMessage["actio
 export function finishUpdateOnQuit() {
   const plan = installPlan;
   installPlan = null;
-  plan?.launch();
+  return plan?.launch();
 }
 
 /** The window's unsaved-changes prompt can cancel app.quit(). */
