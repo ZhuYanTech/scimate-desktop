@@ -63,9 +63,9 @@ function run(file, args, options = {}) {
   return result.stdout;
 }
 
-function powershell(action, file = '-') {
+function powershell(action, file = 'unused') {
   return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
-    'scripts/check-desktop-test-authenticode.ps1', action, file, scratch]);
+    'scripts/check-desktop-test-authenticode.ps1', '-Action', action, '-Target', file, '-Scratch', scratch]);
 }
 
 async function hash(file) {
@@ -79,7 +79,8 @@ const prepared = ['app-catalog', 'system-app-catalog', 'install-image.gz', 'Peng
 async function build(buildVersion) {
   await writeFile(settings, JSON.stringify({ version: buildVersion, registry: origin, publicKey }));
   const env = { ...process.env, SCIMATE_DESKTOP_BUILD: '1', SCIMATE_DESKTOP_KIND: 'fixture', SCIMATE_DESKTOP_FIXTURE: settings };
-  run(shell, ['-c', 'export PATH="$PWD/penguin-local/node_modules/.bin:$PATH"; pnpm --dir source/packages/desktop build'], { env });
+  const pnpm = resolve('penguin-local/node_modules/pnpm/bin/pnpm.mjs');
+  run(process.execPath, [pnpm, '--dir', desktop, 'build'], { env });
   for (const name of prepared) await cp(join(scratch, 'prepared', name), join(dist, name), { recursive: true });
   await rm(output, { recursive: true, force: true });
   run(shell, ['scripts/build-desktop.sh', 'pack'], { env });
@@ -285,5 +286,5 @@ try {
 } finally {
   registry.closeAllConnections();
   registry.close();
-  if (win) powershell('cleanup');
+  if (win && existsSync(join(scratch, 'authenticode-test-thumbprint'))) powershell('cleanup');
 }
