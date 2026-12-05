@@ -238,7 +238,7 @@ jobs:
           sh scripts/build-desktop.sh
           node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer"
       - name: Exercise the desktop updater over npm on loopback
-        if: ${{ !inputs.release && inputs.rehearse_npm && matrix.machine != 'darwin-arm64' }}
+        if: ${{ !inputs.release && inputs.rehearse_npm }}
         shell: bash
         env:
           SCIMATE_REHEARSAL_RUNNER: ${{ runner.environment }}
