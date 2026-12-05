@@ -36,6 +36,7 @@ await writeFile(harness, `
   const { appendFileSync, openSync } = require('node:fs');
   const { spawn } = require('node:child_process');
   const { dirname } = require('node:path');
+  app.setPath('userData', process.env.HANDOFF_APP_PROFILE);
   const log = line => appendFileSync(process.env.HANDOFF_PARENT_LOG, line + '\\n');
   let quitPass = 0;
   app.on('will-quit', event => {
@@ -47,33 +48,45 @@ await writeFile(harness, `
     }
     log('final will-quit, old PID: ' + process.pid);
     const env = { ...process.env, SCIMATE_INSTALLER_PARENT: String(process.pid) };
-    const opts = { cwd: dirname(env.SCIMATE_INSTALLER_FILE), detached: true, stdio: 'ignore', windowsHide: true, env };
+    const opts = { cwd: dirname(env.SCIMATE_INSTALLER_FILE), detached: env.HANDOFF_DETACHED === '1', stdio: 'ignore', windowsHide: env.HANDOFF_HIDE === '1', env };
     if (env.HANDOFF_CAPTURE === '1') {
       const fd = openSync(env.HANDOFF_STDERR, 'a');
       opts.stdio = ['ignore', fd, fd];
     }
     try {
-      const child = spawn(env.HANDOFF_POWERSHELL, ['-NoProfile', '-NonInteractive', '-EncodedCommand', env.HANDOFF_COMMAND], opts);
+      const flags = env.HANDOFF_INPUT_NONE === '1' ? ['-InputFormat', 'None'] : [];
+      const child = spawn(env.HANDOFF_POWERSHELL, ['-NoProfile', '-NonInteractive', ...flags, '-EncodedCommand', env.HANDOFF_COMMAND], opts);
       log('spawn returned PID: ' + child.pid);
       child.on('error', error => log('spawn error: ' + error.stack));
+      child.on('exit', (code, signal) => log('launcher early exit: ' + JSON.stringify({code, signal})));
       child.unref();
     } catch (error) {
       log('synchronous error: ' + error.stack);
     }
     if (env.HANDOFF_CAPTURE === '1' && quitPass === 2) {
       event.preventDefault();
-      setTimeout(() => app.exit(), 500);
+      setTimeout(() => app.exit(), 1400);
     }
   });
   app.whenReady().then(() => app.quit());
 `);
-for (const mode of ['baseline', 'capture']) {
+const modes = [
+  ['detached-hidden', true, true, false],
+  ['detached-visible', true, false, false],
+  ['attached-hidden', false, true, false],
+  ['attached-visible', false, false, false],
+  ['detached-input-none', true, true, true],
+  ['attached-input-none', false, true, true],
+];
+await Promise.all(modes.map(async ([mode, detached, hide, inputNone]) => {
   const parent = join(evidence, mode + '-parent.txt');
   const child = join(evidence, mode + '-trace.txt');
   const stderr = join(evidence, mode + '-stderr.txt');
   const proc = spawn(exe, [harness], {
     cwd: root, stdio: 'inherit', windowsHide: true, env: {
-      ...process.env, HANDOFF_CAPTURE: mode === 'capture' ? '1' : '0', HANDOFF_PARENT_LOG: parent,
+      ...process.env, HANDOFF_CAPTURE: '1', HANDOFF_PARENT_LOG: parent,
+      HANDOFF_APP_PROFILE: join(root, mode), HANDOFF_DETACHED: detached ? '1' : '0',
+      HANDOFF_HIDE: hide ? '1' : '0', HANDOFF_INPUT_NONE: inputNone ? '1' : '0',
       HANDOFF_TRACE: child, HANDOFF_STDERR: stderr, HANDOFF_POWERSHELL: powershell,
       HANDOFF_COMMAND: Buffer.from(command, 'utf16le').toString('base64'), SCIMATE_INSTALLER_FILE: target,
     },
@@ -89,4 +102,4 @@ for (const mode of ['baseline', 'capture']) {
     await sleep(200);
   }
   for (const file of [parent, child, stderr]) console.log(file, existsSync(file) ? await readFile(file, 'utf8') : '(absent)');
-}
+ }));
