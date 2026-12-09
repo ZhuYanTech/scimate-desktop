@@ -1,0 +1,52 @@
+name: SciMate product website
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/product-site.yml'
+      - 'website/**'
+      - 'scripts/prepare-product-site.py'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'changelog/**'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Stage public website files
+        run: |
+          python3 -m venv "$RUNNER_TEMP/site-env"
+          "$RUNNER_TEMP/site-env/bin/pip" install -r website/requirements.txt
+          "$RUNNER_TEMP/site-env/bin/python" -I scripts/prepare-product-site.py public
+          test -s public/index.html
+          test -s public/changes.html
+          test -s public/release-0.1.0.html
+          cmp changelog/0.1.0/SHA256SUMS public/SHA256SUMS
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: package
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

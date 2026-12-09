@@ -1,0 +1,62 @@
+{
+  "version": "0.1.0",
+  "commit": "651d82641e5480624f03e9d45efb088826f8250d",
+  "tree": "6595ae8d6e5fcb2cab1c15e767f81d6a03c752fd",
+  "repository": "ZhuYanTech/scimate-desktop",
+  "run": 47514495589,
+  "attempt": 1,
+  "archives": [
+    {
+      "target": "darwin-arm64",
+      "id": 15931255067,
+      "bytes": 657146001,
+      "sha256": "da9b2461a0c5bdc7f46b8abaa23e70ca4e17e1d73917e146a3ebfaee168a8adf",
+      "job": 145657241722,
+      "expires": "2026-12-12T11:38:09Z",
+      "rehearsal": {
+        "installed": "0.1.0",
+        "updated": "0.1.1",
+        "shards": 10
+      }
+    },
+    {
+      "target": "darwin-x64",
+      "id": 15930731659,
+      "bytes": 668850106,
+      "sha256": "d078d768e37b643678fef1039d0b2254dddcc863b12aa83862350ab69c8865f2",
+      "job": 145657241682,
+      "expires": "2026-12-12T11:39:09Z",
+      "rehearsal": {
+        "installed": "0.1.0",
+        "updated": "0.1.1",
+        "shards": 11
+      }
+    },
+    {
+      "target": "win32-x64",
+      "id": 15930104975,
+      "bytes": 344726063,
+      "sha256": "2f124ba2aa7b0bbb7029caa08eb1651e5a4fc03558240b27f04e4bd37960a426",
+      "job": 145657241748,
+      "expires": "2026-12-12T11:37:49Z",
+      "rehearsal": {
+        "installed": "0.1.0",
+        "updated": "0.1.1",
+        "shards": 11
+      }
+    },
+    {
+      "target": "linux-x86_64",
+      "id": 15930204617,
+      "bytes": 337085026,
+      "sha256": "061701e5bf975cae618dcfab51bbc846e72393b7810fc20b5b01f9103abaeddb",
+      "job": 145657241731,
+      "expires": "2026-12-12T11:34:19Z",
+      "rehearsal": {
+        "installed": "0.1.0",
+        "updated": "0.1.1",
+        "shards": 11
+      }
+    }
+  ]
+}
