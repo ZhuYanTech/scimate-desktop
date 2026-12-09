@@ -1,0 +1,140 @@
+--- /dev/null
++++ b/scripts/desktop-rehearsal-versions.cjs
+@@ -0,0 +1,9 @@
++const product = require('../package.json');
++
++function rehearsalVersions(base = product.version) {
++  const match = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.exec(base);
++  if (!match || Number(match[3]) === 999999999) throw new Error('Expected a stable version with room for a test patch.');
++  return { base, next: `${match[1]}.${match[2]}.${Number(match[3]) + 1}` };
++}
++
++module.exports = { rehearsalVersions };
+--- a/.github/workflows/scimate-desktop-build.yml
++++ b/.github/workflows/scimate-desktop-build.yml
+@@ -8,7 +8,7 @@
+   workflow_dispatch:
+     inputs:
+       rehearse_upgrade:
+-        description: Build a disposable 0.1.1 and exercise upgrading the unsigned 0.1.0 installer
++        description: Build the next test patch and exercise upgrading this candidate installer
+         type: boolean
+         default: true
+       rehearse_npm:
+@@ -231,12 +231,13 @@
+         shell: bash
+         run: |
+           export SCIMATE_PTY_DIR="$PWD/portable-pty"
+-          node -e 'const fs=require("node:fs"); const p="./package.json"; const pkg=require(p); if (pkg.version !== "0.1.0") process.exit(1); pkg.version="0.1.1"; fs.writeFileSync(p,JSON.stringify(pkg,null,2)+"\n")'
++          base_version=$(node -p 'require("./package.json").version')
++          node -e 'const fs=require("node:fs"); const pkg=require("./package.json"); pkg.version=require("./scripts/desktop-rehearsal-versions.cjs").rehearsalVersions().next; fs.writeFileSync("package.json",JSON.stringify(pkg,null,2)+"\n")'
+           mv source/packages/desktop/out "$RUNNER_TEMP/scimate-base-installer"
+           export SCIMATE_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
+           export SCIMATE_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
+           sh scripts/build-desktop.sh
+-          node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer"
++          node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer" "$base_version"
+       - name: Exercise the desktop updater over npm on loopback
+         if: ${{ !inputs.release && inputs.rehearse_npm }}
+         shell: bash
+--- a/app/desktop/build-config.cjs
++++ b/app/desktop/build-config.cjs
+@@ -22,10 +22,11 @@
+     if (preview) throw new Error('The fixture uses its own app identity.');
+     const fixture = JSON.parse(readFileSync(process.env.SCIMATE_DESKTOP_FIXTURE, 'utf8'));
+     const registry = new URL(fixture.registry);
++    const { base, next } = require('../../scripts/desktop-rehearsal-versions.cjs').rehearsalVersions();
+     if (!['127.0.0.1', 'localhost'].includes(registry.hostname) || registry.protocol !== 'http:' ||
+         registry.username || registry.password || registry.pathname !== '/' || registry.search || registry.hash ||
+-        !/^0\.1\.(0|[1-9][0-9]{0,3})$/.test(fixture.version)) {
+-      throw new Error('Fixture builds require a loopback registry and a 0.1.x version.');
++        (!/^0\.1\.(0|[1-9][0-9]{0,3})$/.test(fixture.version) && ![base, next].includes(fixture.version))) {
++      throw new Error('Fixture builds require a loopback registry and an allowed test version.');
+     }
+     return { kind, version: fixture.version, publicKey: ed25519(fixture.publicKey), registry: registry.href, preview };
+   }
+--- a/scripts/check-desktop-candidate.mjs
++++ b/scripts/check-desktop-candidate.mjs
+@@ -1,4 +1,5 @@
+ import assert from 'node:assert/strict';
++import versions from './desktop-rehearsal-versions.cjs';
+ import { spawnSync } from 'node:child_process';
+ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+ import { connect } from 'node:net';
+@@ -8,6 +9,7 @@
+ const { platform, arch } = process;
+ const out = resolve('source/packages/desktop/out');
+ const earlier = process.argv[2] && resolve(process.argv[2]);
++if (earlier) assert.ok(process.argv[3], 'An upgrade rehearsal requires the expected base version');
+ const scratch = mkdtempSync(join(tmpdir(), 'scimate-candidate-'));
+ const profile = join(scratch, 'profile');
+ const program = join(scratch, 'program');
+@@ -95,9 +97,12 @@
+ await checkClosed(new URL(second.origin));
+ assert.equal(readFileSync(installIdPath, 'utf8').trim(), installId);
+ if (earlier) {
+-  assert.equal(first.version, '0.1.0');
+-  assert.equal(second.version, '0.1.1');
+-  console.log('Installed 0.1.0 and upgraded to 0.1.1 in the same isolated installation and profile.');
++  const { base, next } = versions.rehearsalVersions(process.argv[3]);
++  assert.equal(first.version, base);
++  assert.equal(second.version, next);
++  console.log(`Installed ${base} and upgraded to ${next} in the same isolated installation and profile.`);
+ } else {
++  assert.equal(first.version, versions.rehearsalVersions().base);
++  assert.equal(second.version, first.version);
+   console.log('Candidate installer opened twice with the same isolated data and released its port.');
+ }
+--- a/scripts/check-desktop-npm-rehearsal.mjs
++++ b/scripts/check-desktop-npm-rehearsal.mjs
+@@ -1,4 +1,5 @@
+ import assert from 'node:assert/strict';
++import versions from './desktop-rehearsal-versions.cjs';
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+ import { createReadStream, existsSync } from 'node:fs';
+@@ -28,7 +29,7 @@
+ const settings = join(scratch, 'test-build.json');
+ const windowsEvidence = resolve('windows-npm-evidence');
+ const target = updateArtifact(platform, arch);
+-const version = '0.1.1';
++const { base: baseVersion, next: version } = versions.rehearsalVersions();
+ const product = 'Zhuyan SciMate';
+ const project = { projectId: 'npm_upgrade_proof', name: 'SciMate npm upgrade data proof' };
+ const keys = generateKeyPairSync('ed25519');
+@@ -215,7 +216,7 @@
+   if (win) await mkdir(windowsEvidence);
+   for (const name of prepared) await cp(join(dist, name), join(scratch, 'prepared', name), { recursive: true });
+   if (win) powershell('init');
+-  const base = await build('0.1.0');
++  const base = await build(baseVersion);
+   const next = await build(version);
+   if (win) powershell('sign', next.file);
+   const released = await releaseArtifact(next.file);
+@@ -249,7 +250,7 @@
+   let identity;
+   let first;
+   try {
+-    first = await gateway('0.1.0');
++    first = await gateway(baseVersion);
+     await first.request('/api/projects', project);
+     identity = (await readFile(join(data, 'install-id'), 'utf8')).trim();
+     assert(identity);
+@@ -282,7 +283,7 @@
+   });
+   let old;
+   try {
+-    old = await gateway('0.1.0');
++    old = await gateway(baseVersion);
+   } finally {
+     releaseOld();
+   }
+@@ -301,7 +302,7 @@
+     assert.equal(await hash(programIdentity), expected);
+     assert.notEqual(expected, original);
+     if (observedInstaller) assert.deepEqual(await observedInstaller, { code: 0 });
+-    const result = { platform, arch, version, projectId: project.projectId,
++    const result = { platform, arch, baseVersion, version, projectId: project.projectId,
+       installIdPreserved: true, oldServerPid: old.pid, newServerPid: restarted.pid, shards: released.chunks.length,
+       baseSha256, updateSha256: released.sha256 };
+     console.log('NPM-UPGRADE-PASS ' + JSON.stringify(result));
