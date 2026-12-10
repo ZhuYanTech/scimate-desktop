@@ -18,7 +18,9 @@
 
 ## 候选构建
 
-GitHub Actions 的 `scimate-desktop-build.yml` 支持在已完成公开审计的源码上构建候选。两个 Linux 作业从锁定的 `node-pty` 源码在 manylinux 2.28 容器内构建 x64 和 arm64 绑定。安装器作业回读两个架构并检查 glibc 符号版本。Mac 本地构建可使用这些 CI 物料，或在 Docker 支持两种架构的机器上自行构建。
+无正式密钥的候选工作流构建两种 Mac DMG、Windows NSIS 和 Linux AppImage。启用 `rehearse_upgrade` 时，它用一份临时的 0.1.1 安装器替换隔离安装的 0.1.0，核对实际窗口版本、桌面登录、安装标识是否保留，以及退出后服务端口和锁是否释放。Windows 的无签名候选通过安装器演练，正式更新仍须通过 Authenticode。
+
+GitHub Actions 的 `scimate-desktop-build.yml` 支持在已完成公开审计的源码上构建候选。候选和正式安装器都从固定应用提交重建并校验科研 ZIP 与 11 个系统包，打入各自的资源目录。工作流的 `rehearse_npm` 使用完整测试包与回环 npm 仓库验证实际桌面更新引擎，证据与本地替换分开记录。Windows 演练只在 GitHub 托管的一次性运行器生成当前用户不可导出的测试私钥，并在该运行器临时信任公钥证书。更新仍使用系统 Authenticode 校验，结束后清理证书。两个 Linux 作业从锁定的 `node-pty` 源码在 manylinux 2.28 容器内构建 x64 和 arm64 绑定。安装器作业回读两个架构并检查 glibc 符号版本。Mac 本地构建可使用这些 CI 物料，或在 Docker 支持两种架构的机器上自行构建。
 
 ```sh
 SCIMATE_PTY_DIR=/absolute/path/to/portable-pty npm run desktop:pack

@@ -2,6 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { Button, EmptyState, Notice, PageFrame, Tabs } from "@prismshadow/penguin-ui";
 import { usePluginCenterUpdates } from "../lib/plugin-center-updates";
+import { getPluginIndex } from "../api/endpoints";
+import { pluginIndex, INDEX_KEY } from "../lib/plugin-catalog-reads";
+import { useLocale } from "../state/locale";
+import { projectAppBase, projectAppSourcesPath, notifyProjectAppChange } from "../lib/project-app-catalog";
+import type { SystemPackage } from "../lib/system-policy";
 import { apiFetch } from "../api/client";
 import {
   APP_CENTER_PATH,
@@ -49,6 +54,52 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
   const apps = useProjectAppCatalog();
   const system = useSystemPolicy();
   const projectOnly = Boolean(currentProject?.orgId && !currentProject.organizationHost);
+  const { user } = useAuth();
+  const { locale } = useLocale();
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<{ tab: string; text: string }>();
+  async function check() {
+    if (!currentProject || checking) return;
+    setChecking(true);
+    setResult(undefined);
+    try {
+      let count: number;
+      if (tab === "plugins") {
+        const fresh = await getPluginIndex(null, true);
+        pluginIndex.accept(INDEX_KEY, fresh);
+        if (fresh.failures?.length) {
+          setResult({ tab, text: copy.sourceUnavailable });
+          return;
+        }
+        count = fresh.plugins.filter((plugin) => plugin.localInstall?.updateAvailable).length;
+      } else {
+        const query = { locale };
+        const path = projectAppSourcesPath;
+        const source = await apiFetch<{ revision: number; catalog: string }>(path, { server: null, query });
+        const [systemList, research] = await Promise.allSettled([
+          apiFetch<{ apps: SystemPackage[]; catalogError?: string }>("/api/system-apps", { server: null, query: { force: 1 } }),
+          (async () => {
+            if (source.catalog) await apiFetch(`${path}/refresh`, { method: "POST", server: null, query, body: { revision: source.revision } });
+            return apiFetch<NonNullable<typeof apps.data>>(projectAppBase(currentProject.projectId), { server: null, query });
+          })(),
+        ]);
+        notifyProjectAppChange();
+        void system.refresh();
+        if (systemList.status === "rejected") throw systemList.reason;
+        if (research.status === "rejected") throw research.reason;
+        if (systemList.value.catalogError || research.value.sourceUnavailable) {
+          setResult({ tab, text: copy.sourceUnavailable });
+          return;
+        }
+        count = systemAppUpdateCount(systemList.value.apps) + appUpdateCount(research.value);
+      }
+      if (count === 0) setResult({ tab, text: copy.noPackageUpdates });
+    } catch (error) {
+      setResult({ tab, text: apiErrorText(error) });
+    } finally {
+      setChecking(false);
+    }
+  }
   const counts = {
     plugins: plugins.count,
     apps: projectOnly ? 0 : appUpdateCount(apps.data) + systemAppUpdateCount(system.apps),
@@ -90,6 +141,7 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 px-4 pt-2 md:px-6">
         <div className="mx-auto max-w-5xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs
             active={tab}
             onChange={select}
@@ -99,6 +151,11 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
               badge: unavailable[key] ? copy.sourceUnavailable : null,
             }))}
           />
+          {user?.isAdmin && (tab === "plugins" || !projectOnly) && (
+            <Button size="sm" loading={checking} onClick={() => void check()}>{copy.checkPackages}</Button>
+          )}
+          </div>
+          {result?.tab === tab && <p className="py-1 text-sm" role="status">{result.text}</p>}
         </div>
       </div>
       <div className="min-h-0 grow" role="tabpanel" aria-label={labels[tab]}>

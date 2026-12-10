@@ -875,7 +875,7 @@ describe("the themes' own faces (round 6)", () => {
       if (theme.status !== "filled") continue;
       for (const [role, token] of Object.entries(STACKS)) {
         const name = THEME_FONTS[theme.id][role as keyof typeof STACKS];
-        const first = firstFamily(theme.values.modes.light.get(token));
+        const first = firstFamily(resolveThemeValue(token, "light", theme.analysis, filled(INITIAL_THEME_ID)));
         if (name === SYSTEM_FONT) {
           expect(bundled.has(first), `${theme.id} ${role}: ${first} is a bundled face`).toBe(false);
         } else {
@@ -911,6 +911,10 @@ describe("the themes' own faces (round 6)", () => {
   it("offers the pairing's faces under the same names", () => {
     for (const option of [...FONT_LATIN_OPTIONS, ...FONT_CJK_OPTIONS]) {
       if (option.id === "theme" || option.id === "system") continue;
+      if (option.id === "misans") {
+        expect(option.label).toBe("MiSans (system)");
+        continue;
+      }
       expect(Object.keys(BUNDLED_FONT_FAMILIES), option.id).toContain(option.label);
     }
   });

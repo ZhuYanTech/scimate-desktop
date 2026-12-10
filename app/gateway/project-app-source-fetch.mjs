@@ -50,6 +50,13 @@ async function sourceAddress(hostname) {
   return address;
 }
 
+export class SourceHttpError extends Error {
+  constructor(statusCode) {
+    super(`Application source returned HTTP ${statusCode}.`);
+    this.statusCode = statusCode;
+  }
+}
+
 export async function fetchSource(url, limit, accept) {
   const local = fixtureOrigin(url);
   const address = local ? url.hostname : await sourceAddress(url.hostname);
@@ -65,7 +72,7 @@ export async function fetchSource(url, limit, accept) {
     }, resolve).once("error", reject);
   });
   try {
-    if (response.statusCode !== 200) throw Error(`Application source returned HTTP ${response.statusCode}.`);
+    if (response.statusCode !== 200) throw new SourceHttpError(response.statusCode);
     if (Number(response.headers["content-length"]) > limit)
       throw Error("The source response exceeds its size limit.");
     return await readBytes(response, limit);

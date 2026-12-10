@@ -1,5 +1,7 @@
 # Fonts
 
+SciMate uses Noto Sans SC in Frost and preserves MiSans as an option for machines where it is installed. The size measurements and MiSans packaging notes below describe upstream PenguinHarness.
+
 The faces `@prismshadow/penguin-ui` bundles, which theme names each one, what they cost, the licence
 each one carries and what that licence asks of the app, and how to update them. Bundled rather than
 fetched from a CDN, so the desktop build renders offline.

@@ -6,11 +6,65 @@ on:
         type: boolean
         required: true
   workflow_dispatch:
+    inputs:
+      rehearse_upgrade:
+        description: Build a disposable 0.1.1 and exercise upgrading the unsigned 0.1.0 installer
+        type: boolean
+        default: true
+      rehearse_npm:
+        description: Exercise the actual desktop updater against a localhost npm registry
+        type: boolean
+        default: false
+      windows_only:
+        description: Repeat the Windows runner while the other platforms continue
+        type: boolean
+        default: false
+      intel_only:
+        description: Repeat the Intel Mac runner while the other platforms continue
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  reviewed-apps:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ZhuYanTech/scimate-apps
+          ref: 09780842d3f9018f21dad925fda6bcacd8da7558
+          path: reviewed-app-source
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Rebuild the reviewed application release
+        working-directory: reviewed-app-source
+        run: |
+          npm install --global npm@11.20.0 --ignore-scripts
+          npm ci --ignore-scripts
+          npm ci --prefix apps/research-pm --ignore-scripts
+          npm run build:system
+          npm --prefix apps/research-pm run build
+          npm --prefix apps/research-pm run pack:app
+          node scripts/prepare-release.mjs
+      - name: Match the actual reviewed manifest and stage all app catalog files
+        run: |
+          node scripts/stage-reviewed-app-release.mjs reviewed-app-source/dist/release reviewed-app-catalogs \
+            7efa18d993d99a3ade02b46526b48f5b62553c81f86c464074b937ae7e55d423
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-app-catalogs
+          path: reviewed-app-catalogs/
+          if-no-files-found: error
+          retention-days: 7
+
   portable-pty:
     strategy:
       fail-fast: false
@@ -44,27 +98,22 @@ jobs:
           retention-days: 7
 
   installer:
-    needs: portable-pty
+    needs: [portable-pty, reviewed-apps]
+    if: ${{ !cancelled() && needs.portable-pty.result == 'success' && needs.reviewed-apps.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            target: darwin-arm64
-            machine: darwin-arm64
-            environment: desktop-apple-signing
-          - runner: macos-15-intel
-            target: darwin-x64
-            machine: darwin-x64
-            environment: desktop-apple-signing
-          - runner: windows-2025
-            target: win32-x64
-            machine: win32-x64
-            environment: desktop-windows-signing
-          - runner: ubuntu-24.04
-            target: linux-x86_64
-            machine: linux-x64
-            environment: desktop-release-build
+        include: >-
+          ${{ fromJSON(inputs.windows_only &&
+          '[{"runner":"windows-2025","target":"win32-x64","machine":"win32-x64","environment":"desktop-windows-signing"}]' ||
+          inputs.intel_only &&
+          '[{"runner":"macos-15-intel","target":"darwin-x64","machine":"darwin-x64","environment":"desktop-apple-signing"}]' ||
+          '[
+            {"runner":"macos-15","target":"darwin-arm64","machine":"darwin-arm64","environment":"desktop-apple-signing"},
+            {"runner":"macos-15-intel","target":"darwin-x64","machine":"darwin-x64","environment":"desktop-apple-signing"},
+            {"runner":"windows-2025","target":"win32-x64","machine":"win32-x64","environment":"desktop-windows-signing"},
+            {"runner":"ubuntu-24.04","target":"linux-x86_64","machine":"linux-x64","environment":"desktop-release-build"}
+          ]') }}
     runs-on: ${{ matrix.runner }}
     environment: ${{ inputs.release && matrix.environment || 'desktop-candidate-build' }}
     env:
@@ -102,11 +151,21 @@ jobs:
           curl -fsSL --retry 4 "$url/$archive" -o "$RUNNER_TEMP/$archive"
           printf '%s  %s\n' f48e2d2dc74a24454adc6d8fd0ac25bf9c2386f19cfb06202b9465aaad4f9f05 "$RUNNER_TEMP/$archive" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/$archive" -d source/packages/desktop/build/minigit
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-app-catalogs
+          path: reviewed-app-catalogs
       - name: Build the application and check its payload
         shell: bash
         run: |
           export SCIMATE_PTY_DIR="$PWD/portable-pty"
+          export SCIMATE_BUNDLED_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
+          export SCIMATE_BUNDLED_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
+          export SCIMATE_APP_CATALOG="$SCIMATE_BUNDLED_APP_CATALOG"
+          export SCIMATE_SYSTEM_APP_CATALOG="$SCIMATE_BUNDLED_SYSTEM_APP_CATALOG"
           sh scripts/build-desktop.sh prepare
+          test "$(find source/packages/desktop/dist/app-catalog -name '*.zip' | wc -l)" -eq 1
+          test "$(find source/packages/desktop/dist/system-app-catalog -name '*.tgz' | wc -l)" -eq 11
       - name: Prepare notarization key
         if: runner.os == 'macOS' && inputs.release
         shell: bash
@@ -119,6 +178,7 @@ jobs:
           grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/scimate-notary.p8"
           echo "APPLE_API_KEY=$RUNNER_TEMP/scimate-notary.p8" >> "$GITHUB_ENV"
       - name: Package and verify the installer
+        if: ${{ inputs.release || !inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only) }}
         shell: bash
         env:
           CSC_LINK: ${{ runner.os == 'macOS' && inputs.release && secrets.APPLE_CSC_LINK || '' }}
@@ -153,7 +213,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Retain candidate installer
-        if: '!inputs.release'
+        if: ${{ !inputs.release && (!inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only)) }}
         uses: actions/upload-artifact@v4
         with:
           name: candidate-${{ matrix.target }}
@@ -163,6 +223,35 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Install and start the candidate with an isolated profile
-        if: '!inputs.release'
+        if: ${{ !inputs.release && !inputs.rehearse_upgrade && (!inputs.rehearse_npm || (!inputs.intel_only && !inputs.windows_only)) }}
         shell: bash
         run: node scripts/check-desktop-candidate.mjs
+      - name: Rehearse upgrading the installed candidate in an isolated profile
+        if: '!inputs.release && inputs.rehearse_upgrade && !inputs.rehearse_npm'
+        shell: bash
+        run: |
+          export SCIMATE_PTY_DIR="$PWD/portable-pty"
+          node -e 'const fs=require("node:fs"); const p="./package.json"; const pkg=require(p); if (pkg.version !== "0.1.0") process.exit(1); pkg.version="0.1.1"; fs.writeFileSync(p,JSON.stringify(pkg,null,2)+"\n")'
+          mv source/packages/desktop/out "$RUNNER_TEMP/scimate-base-installer"
+          export SCIMATE_APP_CATALOG="$PWD/reviewed-app-catalogs/app-catalog"
+          export SCIMATE_SYSTEM_APP_CATALOG="$PWD/reviewed-app-catalogs/system-app-catalog"
+          sh scripts/build-desktop.sh
+          node scripts/check-desktop-candidate.mjs "$RUNNER_TEMP/scimate-base-installer"
+      - name: Exercise the desktop updater over npm on loopback
+        if: ${{ !inputs.release && inputs.rehearse_npm }}
+        shell: bash
+        env:
+          SCIMATE_REHEARSAL_RUNNER: ${{ runner.environment }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            exec xvfb-run -a node scripts/check-desktop-npm-rehearsal.mjs
+          fi
+          node scripts/check-desktop-npm-rehearsal.mjs
+      - name: Retain Windows npm candidate and handoff evidence
+        if: ${{ always() && !inputs.release && inputs.rehearse_npm && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-npm-candidate-evidence
+          path: windows-npm-evidence/
+          if-no-files-found: warn
+          retention-days: 7

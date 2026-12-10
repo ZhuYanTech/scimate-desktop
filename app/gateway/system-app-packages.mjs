@@ -54,8 +54,8 @@ function trustedRemoteCatalog(definitions) {
   let due = 0;
   let inflight;
   let error;
-  async function refresh() {
-    if (!officialSystemAppsEnabled() || Date.now() < due) return;
+  async function refresh(force = false) {
+    if (!officialSystemAppsEnabled() || (!force && Date.now() < due)) return;
     inflight ??= (async () => {
       try {
         const catalog = decodeJson(await fetchSource(sourceUrl(appReleaseCatalog), 256 * 1024, "application/json"));
@@ -133,8 +133,23 @@ export function systemAppPackages(db, definitions, directory) {
   const columns = db.prepare("PRAGMA table_info(managed_system_apps)").all();
   if (!columns.some(({ name }) => name === "publisher"))
     db.exec("ALTER TABLE managed_system_apps ADD COLUMN publisher TEXT");
-  const local = systemPackageEntries(directory, definitions);
+  let local = systemPackageEntries(directory, definitions);
+  let localDue = Date.now() + 60_000;
+  let localError;
   const remote = trustedRemoteCatalog(definitions);
+  async function refresh(force = false) {
+    if (directory && (force || Date.now() >= localDue)) {
+      try {
+        local = systemPackageEntries(directory, definitions);
+        localError = undefined;
+      } catch (error) {
+        local = [];
+        localError = String(error.message).slice(0, 240);
+      }
+      localDue = Date.now() + 60_000;
+    }
+    await remote.refresh(force);
+  }
   const entries = () => [...remote.entries(), ...local.filter((item) => !remote.entries().some((entry) =>
     entry.id === item.id && entry.version === item.version))];
   const current = db.prepare("SELECT version,integrity,kind,manifest,publisher FROM managed_system_apps WHERE id=?");
@@ -211,5 +226,5 @@ export function systemAppPackages(db, definitions, directory) {
     return target.pathname + target.search;
   }
 
-  return { list, install, page, redirect, refresh: remote.refresh, catalogError: remote.error };
+  return { list, install, page, redirect, refresh, catalogError: () => localError || remote.error() };
 }

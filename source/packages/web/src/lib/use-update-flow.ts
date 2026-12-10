@@ -274,7 +274,7 @@ export function useUpdateFlowOwner(): void {
   // offered or downloaded before this page opened.
   const { status } = useDesktopUpdate(
     mode === "client",
-    state.modalOpen || state.clientInstallRequest !== null,
+    true,
   );
   useEffect(() => {
     if (mode === "client") refreshDesktopUpdate();

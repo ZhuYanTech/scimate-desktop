@@ -2231,8 +2231,8 @@ export const uninstallAgentPlugin = (
  * Plugin index (available to any logged-in user): the merged index of every configured registry;
  * with `machineId`, THAT machine's (its own sources), its icons re-rooted onto it.
  */
-export const getPluginIndex = (machineId: string | null = null) =>
-  apiFetch<PluginIndexResponse>("/api/plugins/registry", { server: machineId }).then((r) => ({
+export const getPluginIndex = (machineId: string | null = null, force = false) =>
+  apiFetch<PluginIndexResponse>("/api/plugins/registry", { server: machineId, query: force ? { force: 1 } : {} }).then((r) => ({
     ...r,
     plugins: iconsOn(r.plugins, machineId),
   }));

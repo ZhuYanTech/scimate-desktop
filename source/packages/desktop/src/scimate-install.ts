@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access, chmod, copyFile, lstat, mkdtemp, realpath, rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
+import { logLine } from "./desktop-log.js";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature.js";
 import { verifyArtifact } from "./scimate-payload.mjs";
 import type { ReleaseArtifact } from "../../server/src/scimate-release.mjs";
@@ -10,7 +11,7 @@ import type { ReleaseArtifact } from "../../server/src/scimate-release.mjs";
 const exec = promisify(execFile);
 
 export interface InstallPlan {
-  launch: () => void;
+  launch: () => void | Promise<void>;
   cancel: () => Promise<void>;
 }
 
@@ -20,21 +21,20 @@ function startDetached(file: string, args: string[], cwd: string) {
   child.unref();
 }
 
-function startWindowsInstaller(file: string) {
-  const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const script = `
-$ErrorActionPreference = 'Stop'
-Wait-Process -Id $env:SCIMATE_INSTALLER_PARENT -ErrorAction SilentlyContinue
-Start-Process -FilePath $env:SCIMATE_INSTALLER_FILE -ArgumentList '--updated --force-run'
-`;
-  const child = spawn(powershell, [
-    "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
-  ], {
-    cwd: dirname(file), detached: true, stdio: "ignore", windowsHide: true,
-    env: { ...process.env, SCIMATE_INSTALLER_PARENT: String(process.pid), SCIMATE_INSTALLER_FILE: file },
+function startWindowsInstaller(file: string): Promise<void> {
+  // NSIS handles the existing install scope, waits for the old executable, and restarts the
+  // new app. The user already confirmed the restart and the embedded server has shut down.
+  return new Promise((done, fail) => {
+    const child = spawn(file, ["--updated", "/S", "--force-run"], {
+      cwd: dirname(file), detached: true, stdio: "ignore", windowsHide: true,
+    });
+    child.once("error", fail);
+    child.once("spawn", () => {
+      logLine(`[updater] Windows installer PID ${child.pid}`);
+      child.unref();
+      done();
+    });
   });
-  child.on("error", error => console.error("SciMate NSIS launcher failed", error));
-  child.unref();
 }
 
 // The installer is launched only after main has stopped its embedded server and closed its

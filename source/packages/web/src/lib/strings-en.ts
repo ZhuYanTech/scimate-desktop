@@ -1304,6 +1304,8 @@ export const en: Strings = {
     applicationType: "App type",
     allTypes: "All types",
     tabUpdates: (label: string, count: number) => `${label} · ${count} available`,
+    checkPackages: "Check host package updates",
+    noPackageUpdates: "No updates for installed host packages.",
     appUpdates: (count: number) => `${count} host app ${count === 1 ? "update" : "updates"} available`,
     sourceUnavailable: "The update source is temporarily unreachable",
     updateVersions: (from: string, to: string) => `v${from} → v${to}`,
@@ -1552,16 +1554,17 @@ export const en: Strings = {
     menuEntry: "About",
     /** The muted labels before the two addresses the identity block links to. */
     homepage: "Homepage",
-    repository: "Open-source component",
+    repository: "Source repository",
+    description: "A research partner that improves with your project.",
     /** Read after a link out of the app: the glyph that shows it is decorative. */
     opensInNewTab: "opens in a new tab",
-    releaseNotes: "PenguinHarness release notes",
+    releaseNotes: "SciMate release notes",
     /** The fold under the newest release note, holding the rest; `n` = how many. */
     earlierVersions: (n: number) => `Earlier versions (${n})`,
     /** Pill on the release-notes entry of the running version. */
     current: "Current",
     credits: "Credits",
-    copyright: "PenguinHarness © 2026 Prism Shadow · Open source under Apache-2.0",
+    copyright: "Zhuyan SciMate · ZhuYan 铸衍 · PenguinHarness © 2026 Prism Shadow · Open source under Apache-2.0",
     /** Disclosure row that expands the font and icon credits. */
     licenses: "Font and icon licenses",
     // —— the credit lists: the bundled fonts and the icon families, each with its licence ——
@@ -1580,7 +1583,7 @@ export const en: Strings = {
    * version = the backend named none.
    */
   update: {
-    componentTitle: "PenguinHarness component update",
+    componentTitle: "SciMate service update",
     /** Version-line date label; `date` is formatMonthDay output, e.g. "Last updated Jul 26". */
     lastUpdated: (date: string) => `Last updated ${date}`,
     /** The version line's superscript, a button into the App info dialog; the other two follow the flow. */
@@ -1610,10 +1613,10 @@ export const en: Strings = {
     notChecked: "Not checked yet",
     upToDate: "You're on the latest version",
     checkFailed: "Update check failed — try again later",
-    checkDisabled: "Automatic component update checks are disabled.",
+    checkDisabled: "The automatic update channel is disabled.",
     releaseNotes: "Release notes",
     openReleases: "SciMate releases",
-    operatorManaged: "Ask your service operator to deploy the new version.",
+    operatorManaged: "Download the source archive from the release page. The operator builds it in a new directory with npm run setup and npm run build, stops the old service, then runs npm start with the existing TEAM_DATA_DIR.",
     /** What "download and update" does, per backend. */
     availableBodyRelease:
       "Downloads the latest release and installs it into the install directory on the server (the data directory is not touched). You can close this window while it downloads; restart the service afterwards to run it.",
@@ -1635,13 +1638,13 @@ export const en: Strings = {
       "Restart the service to run the new version. Running tasks will be interrupted; this page reloads once the service is back.",
     /** Mirrors the shell's native restart prompt: the interruption warning must not disappear on the web path. */
     readyBodyClient:
-      "PenguinHarness will restart to finish updating. Running tasks will be interrupted.",
+      "SciMate will restart to finish updating. Running tasks will be interrupted.",
     /** Nothing supervises the server process (not started through penguin web / penguin server), so the restart is the user's. */
     readyBodyManual:
       "The new version is installed. This service is not supervised by penguin web or penguin server, so it cannot be restarted from here: re-run penguin web (or penguin server) in a terminal.",
     /** The shell was asked to restart into the downloaded build and this window is still here. */
     readyBodyManualClient:
-      "PenguinHarness did not restart to finish the update. Try again, or quit PenguinHarness and open it again.",
+      "SciMate did not restart to finish the update. Try again, or quit SciMate and open it again.",
     restartNow: "Restart and update",
     restarting: "Restarting…",
     restartingBodyRelease: "This page reloads once the service is back.",
@@ -1649,7 +1652,7 @@ export const en: Strings = {
     failed: "Update failed",
     retry: "Retry",
     /** Why this install cannot update itself. */
-    unsupportedDev: "This desktop build does not support automatic updates",
+    unsupportedDev: "Download the installer for this computer from SciMate releases. Quit SciMate, replace the application, then reopen it with the same user profile.",
     unsupportedNonAppImage:
       "Only the AppImage build updates itself on Linux — update a package install through your package manager",
     unsupportedNotViaCli:

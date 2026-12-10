@@ -2,15 +2,17 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
-export PATH="$root/penguin-local/node_modules/.bin:$PATH"
 mode=${1:?missing command}
 shift
 if [ "$mode" = setup ]; then
   (cd penguin-local && npm ci)
+  node scripts/prepare-local-tools.mjs
+  export PATH="$root/penguin-local/node_modules/.bin:$PATH"
   # Select only the headless backend/CLI and Web dependency closure, not Electron.
   pnpm --dir source --filter '@prismshadow/penguin-cli...' --filter '@prismshadow/penguin-server...' --filter '@prismshadow/penguin-web...' install --frozen-lockfile
   exec node scripts/build-runtime.mjs
 fi
+export PATH="$root/penguin-local/node_modules/.bin:$PATH"
 if [ ! -x penguin-local/node_modules/.bin/node ]; then
   echo '请先执行 npm run setup。' >&2
   exit 1

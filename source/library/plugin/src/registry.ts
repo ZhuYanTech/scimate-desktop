@@ -76,7 +76,7 @@ export {
 /** One source of plugin index entries; `source` identifies it for display and errors. */
 export interface PluginRegistry {
   readonly source: string;
-  index(): Promise<IndexDocumentEntry[]>;
+  index(force?: boolean): Promise<IndexDocumentEntry[]>;
   /**
    * Long-form documentation for one entry, or null when this source has none for it.
    *
@@ -271,7 +271,8 @@ export function indexChannelLookup(
     const mirrors = indexMirrorRules();
     const cacheKey = JSON.stringify({ urls, mirrors });
     const at = now();
-    if (cache === null || at - cache.at > ttlMs || cache.key !== cacheKey) {
+    if (cache === null || at - cache.at > ttlMs || cache.key !== cacheKey ||
+        (version !== undefined && !cache.byName.get(name)?.some((entry) => entry.version === version))) {
       // The sources merge first-come-first-served, as the listing's mergeIndexes does: the
       // first source to register a name provides every row for it — the whole entry rides
       // that first registration, no field merging — and a later source listing the same
@@ -860,7 +861,7 @@ export function cachedRegistry(
   return {
     source: inner.source,
     snapshot: () => good,
-    index: () => inHand() ?? refresh(),
+    index: (force = false) => force ? refresh() : inHand() ?? refresh(),
     inHand: () => {
       const answer = inHand();
       if (answer === null) refresh().catch(() => undefined);
@@ -944,11 +945,11 @@ export interface MergedIndexWithOwners extends MergedIndex {
  */
 export async function mergeIndexesWithOwners(
   registries: readonly PluginRegistry[],
-  { waitForNetwork = true }: { waitForNetwork?: boolean } = {},
+  { waitForNetwork = true, force = false }: { waitForNetwork?: boolean; force?: boolean } = {},
 ): Promise<MergedIndexWithOwners> {
   const settled = await Promise.all(
     registries.map(async (r) => {
-      const reading = waitForNetwork || r.inHand === undefined ? r.index() : r.inHand();
+      const reading = force || waitForNetwork || r.inHand === undefined ? r.index(force) : r.inHand();
       if (reading === null) return { registry: r, source: r.source, answer: null };
       try {
         return {

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
 const { platform, arch } = process;
 const out = resolve('source/packages/desktop/out');
+const earlier = process.argv[2] && resolve(process.argv[2]);
 const scratch = mkdtempSync(join(tmpdir(), 'scimate-candidate-'));
 const profile = join(scratch, 'profile');
 const program = join(scratch, 'program');
@@ -20,14 +21,17 @@ function run(command, args, options = {}) {
   return result.stdout;
 }
 
-function initializeInstaller() {
+function install(directory, upgrade = false) {
   if (platform === 'darwin') {
     const mount = join(scratch, 'mounted');
     run('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount,
-      join(out, `scimate-desktop-darwin-${arch}.dmg`)]);
+      join(directory, `scimate-desktop-darwin-${arch}.dmg`)]);
     const bundle = join(program, `${product}.app`);
     try {
-      run('ditto', [join(mount, `${product}.app`), bundle]);
+      const staged = join(scratch, `staged-${product}.app`);
+      run('ditto', [join(mount, `${product}.app`), staged]);
+      if (upgrade) renameSync(bundle, join(scratch, `previous-${product}.app`));
+      renameSync(staged, bundle);
     } finally {
       run('hdiutil', ['detach', mount]);
     }
@@ -35,16 +39,20 @@ function initializeInstaller() {
     return { executable: join(bundle, 'Contents', 'MacOS', product), args: [] };
   }
   if (platform === 'win32') {
-    run(join(out, 'scimate-desktop-win32-x64.exe'), ['/S', `/D=${program}`]);
+    run(join(directory, 'scimate-desktop-win32-x64.exe'), [...(upgrade ? ['--updated'] : []), '/S', `/D=${program}`]);
     return { executable: join(program, `${product}.exe`), args: [] };
   }
-  const name = readdirSync(out).find((file) => file.endsWith('.AppImage'));
+  const name = readdirSync(directory).find((file) => file.endsWith('.AppImage'));
   assert(name, 'AppImage is missing');
-  return { executable: 'xvfb-run', args: ['-a', join(out, name), '--no-sandbox'] };
+  const installed = join(program, name);
+  const staged = join(scratch, name);
+  copyFileSync(join(directory, name), staged);
+  run('chmod', ['+x', staged]);
+  renameSync(staged, installed);
+  return { executable: 'xvfb-run', args: ['-a', installed, '--no-sandbox'] };
 }
 
-const { executable, args } = initializeInstaller();
-const launch = () => {
+const launch = ({ executable, args }) => {
   const stdout = run(executable, args, {
     cwd: scratch,
     encoding: 'utf8',
@@ -65,7 +73,7 @@ const launch = () => {
   assert.match(result.title, /Zhuyan SciMate/);
   assert(!existsSync(join(profile, 'data', 'server.lock')), 'The native lock survived a clean exit');
   console.log(line);
-  return new URL(result.origin);
+  return result;
 };
 
 async function checkClosed(origin) {
@@ -78,9 +86,18 @@ async function checkClosed(origin) {
 }
 
 const installIdPath = join(profile, 'data', 'install-id');
-await checkClosed(launch());
+const firstInstaller = install(earlier || out);
+const first = launch(firstInstaller);
+await checkClosed(new URL(first.origin));
 const installId = readFileSync(installIdPath, 'utf8').trim();
 assert(installId);
-await checkClosed(launch());
+const second = launch(earlier ? install(out, true) : firstInstaller);
+await checkClosed(new URL(second.origin));
 assert.equal(readFileSync(installIdPath, 'utf8').trim(), installId);
-console.log('Candidate installer opened twice with the same isolated data and released its port.');
+if (earlier) {
+  assert.equal(first.version, '0.1.0');
+  assert.equal(second.version, '0.1.1');
+  console.log('Installed 0.1.0 and upgraded to 0.1.1 in the same isolated installation and profile.');
+} else {
+  console.log('Candidate installer opened twice with the same isolated data and released its port.');
+}

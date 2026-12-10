@@ -23,5 +23,12 @@ export function useLocalPluginIndex(enabled: boolean) {
     const timer = setTimeout(() => pluginIndex.invalidate(INDEX_KEY), INDEX_RECHECK_MS);
     return () => clearTimeout(timer);
   }, [enabled, registry.reading, pending]);
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) pluginIndex.invalidate(INDEX_KEY);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
   return registry;
 }

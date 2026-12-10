@@ -67,7 +67,9 @@ export function systemAppPolicy(db, rpc, directory) {
       const admin = me.data.user.isAdmin;
       const [, , , id, action, extra] = path.split("/");
       if (!id && req.method === "GET") {
-        if (admin) await packages.refresh();
+        const force = new URL(req.url ?? "/", "http://localhost").searchParams.get("force") === "1";
+        if (force && !admin) return failure(403, "admin_required", "Administrator required.");
+        if (admin) await packages.refresh(force);
         const disabled = db.prepare("SELECT id FROM disabled_system_apps").all().map((row) => row.id);
         const catalogError = admin && packages.catalogError();
         return {

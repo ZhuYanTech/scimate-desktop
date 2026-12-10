@@ -565,9 +565,9 @@ export function pluginRegistryRoutes(options: PluginRoutesOptions = {}): Hono<Ap
    * out the shipped entries list without it — at once, with the network slow or gone — and its
    * own join on a later read, once the cache has them.
    */
-  const listing = async () => {
+  const listing = async (force = false) => {
     const { entries, failures, pending, owners } = await mergeIndexesWithOwners(registries(), {
-      waitForNetwork: false,
+      waitForNetwork: false, force,
     });
     const own = await prefixEntries(prefix(), new Set(entries.map((e) => e.name)));
     for (const entry of own) {
@@ -610,7 +610,9 @@ export function pluginRegistryRoutes(options: PluginRoutesOptions = {}): Hono<Ap
   };
 
   app.get("/", async (c) => {
-    const { entries, failures, pending } = await listing();
+    const force = c.req.query("force") === "1";
+    if (force && !c.var.user.isAdmin) throw new HttpError(403, "admin_required", "Administrator required.");
+    const { entries, failures, pending } = await listing(force);
     // Default `GET /` stays unfiltered so direct `?plugin=` detail views and installed-package
     // update checks never lose hidden `internal` / non-host-target rows. Callers performing
     // marketplace browsing opt into display filtering via `?browse=1` (or explicit
