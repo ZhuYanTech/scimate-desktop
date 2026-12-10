@@ -1,0 +1,6 @@
+{
+  "nodeVersion": "24.18.0",
+  "installCommand": "python3 -m venv .site-env && .site-env/bin/python -m pip install -r website/requirements.txt",
+  "buildCommand": ".site-env/bin/python -I scripts/prepare-product-site.py public && SCIMATE_SITE_MIRROR_ENABLED=false node scripts/verify-site-mirror.mjs public/mirror-downloads.json",
+  "outputDirectory": "public"
+}
