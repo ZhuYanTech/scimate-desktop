@@ -7,7 +7,7 @@ import {
   packageTarballUrl, readResponse, registryResponse, sha256, tarballLimit,
 } from '../../server/src/scimate-release.mjs';
 
-function readShardTarball(bytes, chunk) {
+export function decodeShardTarball(bytes, chunk) {
   // Read only the two npm pack files into memory. No archive path touches the filesystem.
   const tar = gunzipSync(bytes, { maxOutputLength: chunk.size + 64 * 1024 });
   const paths = new Map();
@@ -41,14 +41,14 @@ function readShardTarball(bytes, chunk) {
       sha256(payload) !== chunk.sha256) {
     throw new Error('SciMate npm shard failed integrity verification.');
   }
-  return payload;
+  return { payload, offset: payload.byteOffset - tar.byteOffset, tarSize: tar.length };
 }
 
 export async function fetchShard({ registry, fetcher, chunk }) {
   const url = packageTarballUrl(registry, chunk.package, chunk.version);
   const response = await registryResponse(fetcher, url, AbortSignal.timeout(180_000));
   const bytes = await readResponse(response, tarballLimit);
-  return readShardTarball(bytes, chunk);
+  return decodeShardTarball(bytes, chunk).payload;
 }
 
 export async function verifyArtifact(path, artifact) {

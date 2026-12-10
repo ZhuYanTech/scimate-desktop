@@ -627,7 +627,11 @@ h3 {
   color: var(--muted);
 }
 .platforms .recommended { background: var(--tint); }
-.platforms dd a { font: 600 14px var(--site-sans); white-space: nowrap; }
+.platforms dd { display: flex; gap: 4px 12px; flex-wrap: wrap; justify-content: flex-end; }
+.platforms dd a, .platforms dd button { font: 600 14px var(--site-sans); white-space: nowrap; }
+.platforms dd button { border: 0; background: transparent; color: var(--blue); padding: 0; cursor: pointer; }
+.platforms dd button:disabled { cursor: progress; }
+.platforms dd small:not(:empty) { flex-basis: 100%; text-align: right; }
 .platform-label { color: var(--blue); font-size: 12px; }
 .install .app-note { margin: 16px 0; }
 .install code { overflow-wrap: anywhere; }

@@ -2,12 +2,18 @@ name: SciMate product website
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/product-site.yml'
       - 'website/**'
       - 'scripts/prepare-product-site.py'
+      - 'scripts/verify-site-mirror*'
+      - 'app/release/update-trust.json'
+      - 'source/packages/desktop/src/scimate-payload.mjs'
+      - 'source/packages/server/src/scimate-release.mjs'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'changelog/**'
@@ -19,7 +25,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.event_name == 'pull_request' || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name != 'schedule' || vars.SCIMATE_SITE_MIRROR_ENABLED == 'true'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,6 +42,15 @@ jobs:
           test -s public/installation.html
           test -s public/project-apps.html
           cmp changelog/0.1.0/SHA256SUMS public/SHA256SUMS
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --test scripts/verify-site-mirror.test.mjs
+      - name: Check signed npm shards against the original release
+        env:
+          SCIMATE_SITE_MIRROR_ENABLED: ${{ github.event_name != 'pull_request' && vars.SCIMATE_SITE_MIRROR_ENABLED == 'true' }}
+        run: node scripts/verify-site-mirror.mjs public/mirror-downloads.json
       - name: Verify anonymous release downloads before deployment
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -48,13 +63,13 @@ jobs:
             printf '%s  %s\n' "$digest" "$filename" | sha256sum -c -
             rm -- "$filename"
           done < SHA256SUMS
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     needs: package
     permissions:
       pages: write
