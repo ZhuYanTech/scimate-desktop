@@ -10,6 +10,7 @@ import {
   chunkVersion,
   desktopPackage,
   payloadPackage,
+  updateArtifact,
 } from "../../server/src/scimate-release.mjs";
 
 const edge = vi.hoisted(() => ({ fetch: vi.fn(), prompt: vi.fn() }));
@@ -54,9 +55,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("a held SciMate release offer", () => {
+describe.skipIf(!updateArtifact(process.platform, process.arch))("a held SciMate release offer", () => {
   it("keeps Download working after a manual check and refuses a withdrawn release", async () => {
     const { key, envelope } = release();
+    vi.stubEnv("APPIMAGE", "/tmp/SciMate.AppImage");
     vi.stubEnv("SCIMATE_BUILT_UPDATE_KEY", key);
     vi.stubEnv("SCIMATE_BUILT_UPDATE_REGISTRY", "http://127.0.0.1:7499/");
     edge.prompt.mockResolvedValue({ response: 1 });
