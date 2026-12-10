@@ -2,6 +2,8 @@
 
 SciMate 通过本机网关提供个人与组织工作空间。默认运行链路只使用本仓库 `source/` 的后端、CLI 和前端，不需要桌面客户端、全局 Penguin CLI 或 npm 发布版后端。
 
+0.1.0 的四个平台安装器、首次启动、源码包和散列验证见[安装 SciMate](installation.md)。
+
 ## 目录与入口
 
 | 位置 | 职责 |
@@ -24,7 +26,7 @@ npm run desktop
 
 第一条命令使用工作区源码的临时副本、锁定的依赖和本机架构构建，校验签名后写入 `artifacts/desktop/Zhuyan SciMate.app`。第二条命令直接打开该应用，也可以在 Finder 双击。运行包内已包含 Electron、网页、网关、后端、CLI 和内置插件。首次打包需要网络和两个架构的 Linux PTY 绑定，可从 SciMate CI 下载后通过 `SCIMATE_PTY_DIR` 指定，或用 Docker 从锁定源码构建。这个本机包使用临时签名（ad hoc），需退出后重新打包更新。
 
-桌面标识为 `com.zhuyan.scimate`。窗口和会话默认保存在 `~/Library/Application Support/Zhuyan SciMate/`，组织、项目和数据库位于其 `data/`。首次启动与重开都由桌面壳领取本机会话，首次只需填写工作台资料。网关优先沿用上次端口，内部后端使用系统分配的端口。应用菜单的“退出”会关闭两者。正式桌面版从 SciMate 的 npm 更新通道读取签名清单，用户可以从账户菜单检查、下载并确认重启。独立服务由运维部署更新。详见[发布与更新操作](desktop-release.md)。
+桌面标识为 `com.zhuyan.scimate`。窗口和会话默认保存在 `~/Library/Application Support/Zhuyan SciMate/`，组织、项目和数据库位于其 `data/`。首次启动与重开都由桌面壳领取本机会话，首次只需填写工作台资料。网关优先沿用上次端口，内部后端使用系统分配的端口。应用菜单的“退出”会关闭两者。已验证隔离 npm 通道的更新机制。当前公开 0.1.0 未启用自动更新；手动安装使用本版 Release 的文件。独立服务由运维部署更新。详见[发布与更新操作](desktop-release.md)。
 
 验收时可以显式隔离整个桌面配置，包括窗口会话、数据与实例锁：
 
@@ -56,7 +58,7 @@ npm start
 
 从侧栏进入「插件·应用」。插件与应用各有标签，应用在当前项目范围内展示可用入口。管理员可审阅宿主系统包与项目应用，项目所有者单独授权应用给所在项目及其智能体。卡片详情分别显示已核验的原供应方和发行方，自定义目录可安装经校验的包。科研项目从旧标识升级时保留项目记录和旧链接。见[应用接入与恢复](project-apps.md)。
 
-应用目录和插件索引的默认配置分别为 `https://zhuyantech.github.io/scimate-apps/catalog/v1/catalog.json` 和 `https://zhuyantech.github.io/scimate-plugins/index/v1/index.json`。首发候选阶段可从[应用源码仓库](https://github.com/ZhuYanTech/scimate-apps)与[插件源码仓库](https://github.com/ZhuYanTech/scimate-plugins)取得源码；宿主自带的功能可直接使用。默认项目应用 npm 源跟随界面语言，中文使用华为云 npm 镜像，其他语言使用 npm 官方源。管理员可在「设置 → 插件源」管理两种目录，已有自定义设置继续生效。正式发行与候选状态见[版本表](release-0.1.0.md)。
+应用目录和插件索引的默认配置分别为 `https://zhuyantech.github.io/scimate-apps/catalog/v1/catalog.json` 和 `https://zhuyantech.github.io/scimate-plugins/index/v1/index.json`。可从[应用源码仓库](https://github.com/ZhuYanTech/scimate-apps)与[插件源码仓库](https://github.com/ZhuYanTech/scimate-plugins)取得源码；宿主自带的功能可直接使用。默认项目应用 npm 源跟随界面语言，中文使用华为云 npm 镜像，其他语言使用 npm 官方源。管理员可在「设置 → 插件源」管理两种目录，已有自定义设置继续生效。部件版本与发行范围见[版本表](release-0.1.0.md)。
 
 应用源默认使用宿主的 DNS 配置。如果本机 DNS 将公网域名改写为保留地址，可在启动 SciMate 时通过 `SCIMATE_APP_SOURCE_DNS_SERVERS` 为应用源指定可信 DNS 服务器的 IP 地址。多个地址用逗号分隔。宿主仍会校验解析出的公网地址及 HTTPS 证书，该设置只影响应用源。
 

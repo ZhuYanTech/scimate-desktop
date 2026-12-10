@@ -11,6 +11,8 @@ on:
       - 'README.md'
       - 'CHANGELOG.md'
       - 'changelog/**'
+      - 'docs/project-apps.md'
+      - 'docs/installation.md'
 
 permissions:
   contents: read
@@ -31,7 +33,21 @@ jobs:
           test -s public/index.html
           test -s public/changes.html
           test -s public/release-0.1.0.html
+          test -s public/installation.html
+          test -s public/project-apps.html
           cmp changelog/0.1.0/SHA256SUMS public/SHA256SUMS
+      - name: Verify anonymous release downloads before deployment
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          cd "$RUNNER_TEMP"
+          release_url=https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0
+          curl -fsSL --retry 3 "$release_url/SHA256SUMS" -o SHA256SUMS
+          cmp "$GITHUB_WORKSPACE/changelog/0.1.0/SHA256SUMS" SHA256SUMS
+          while read -r digest filename; do
+            curl -fsSL --retry 3 "$release_url/$filename" -o "$filename"
+            printf '%s  %s\n' "$digest" "$filename" | sha256sum -c -
+            rm -- "$filename"
+          done < SHA256SUMS
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v3
         with:
