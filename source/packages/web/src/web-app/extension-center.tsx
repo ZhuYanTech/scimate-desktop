@@ -5,7 +5,6 @@ import { usePluginCenterUpdates } from "../lib/plugin-center-updates";
 import { getPluginIndex } from "../api/endpoints";
 import { pluginIndex, INDEX_KEY } from "../lib/plugin-catalog-reads";
 import { useLocale } from "../state/locale";
-import { projectAppBase, projectAppSourcesPath, notifyProjectAppChange } from "../lib/project-app-catalog";
 import type { SystemPackage } from "../lib/system-policy";
 import { apiFetch } from "../api/client";
 import {
@@ -19,7 +18,7 @@ import { apiErrorText } from "../lib/api-error";
 import { useCompany } from "../lib/company-context";
 import { orgKey } from "../lib/company-nav";
 import { usePaneFocus } from "../lib/page-focus";
-import { appUpdateCount, useProjectAppCatalog } from "../lib/project-app-catalog";
+import { appUpdateCount, notifyProjectAppChange, projectAppBase, projectAppSourcesPath, useProjectAppCatalog } from "../lib/project-app-catalog";
 import { S } from "../lib/strings";
 import { systemAppUpdateCount, useSystemPolicy } from "../lib/system-policy";
 import { SystemAppReleaseDialog, type SystemReleaseReview } from "../lib/system-app-release";
@@ -59,20 +58,21 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ tab: string; text: string }>();
   async function check() {
-    if (!currentProject || checking) return;
+    if (checking) return;
     setChecking(true);
     setResult(undefined);
     try {
       let count: number;
       if (tab === "plugins") {
         const fresh = await getPluginIndex(null, true);
-        pluginIndex.accept(INDEX_KEY, fresh);
         if (fresh.failures?.length) {
           setResult({ tab, text: copy.sourceUnavailable });
           return;
         }
+        pluginIndex.accept(INDEX_KEY, fresh);
         count = fresh.plugins.filter((plugin) => plugin.localInstall?.updateAvailable).length;
       } else {
+        if (!currentProject) return;
         const query = { locale };
         const path = projectAppSourcesPath;
         const source = await apiFetch<{ revision: number; catalog: string }>(path, { server: null, query });

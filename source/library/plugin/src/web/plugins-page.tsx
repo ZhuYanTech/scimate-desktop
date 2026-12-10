@@ -1441,7 +1441,7 @@ export function PluginsPage() {
         {registry.error !== null && (
           <Notice tone="attention" className="mt-4" retry={{
             label: S.common.retry,
-            onClick: () => pluginIndex.invalidate(INDEX_KEY),
+            onClick: () => { void pluginIndex.read(INDEX_KEY, () => api.getPluginIndex()); },
           }}>
             {S.extensionCenter.sourceUnavailable}
           </Notice>

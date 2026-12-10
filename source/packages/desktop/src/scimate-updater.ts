@@ -81,6 +81,11 @@ async function check(native = false) {
     if (native) await promptInstall();
     return;
   }
+  if (status.state === "available" && offer) {
+    publish();
+    if (native) await promptDownload();
+    return;
+  }
   checking = true;
   offer = null;
   publish({ kind: "checking" });

@@ -26,7 +26,7 @@ export function useLocalPluginIndex(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden) pluginIndex.invalidate(INDEX_KEY);
+      if (!document.hidden) void pluginIndex.read(INDEX_KEY, () => getPluginIndex());
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [enabled]);
