@@ -15,7 +15,8 @@ def render(source, template, title, links):
     body = markdown.markdown(source.read_text(encoding='utf-8'), extensions=['tables', 'fenced_code'])
     for original, destination in links.items():
         body = body.replace(f'href="{original}"', f'href="{destination}"')
-    # Tables need a focusable scrolling region on narrow displays.
+    # Wide code blocks and tables need keyboard scrolling on narrow displays.
+    body = body.replace('<pre>', '<pre tabindex="0">')
     body = body.replace('<table>', '<div class="table-wrap" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>').replace('</table>', '</table></div>')
     return template.substitute(title=title, body=body)
 
