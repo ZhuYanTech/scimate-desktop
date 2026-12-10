@@ -1,41 +1,26 @@
-# SciMate 0.1.0 首发候选
+# SciMate 0.1.0 首发说明
 
-SciMate 将个人和组织工作空间放在同一个工作台。个人可以从桌面应用直接开始，也可以自己部署网页服务。团队可以在组织中创建项目，指定哪些智能体和应用可在各项目使用。
+SciMate 是一个随项目持续改进的科研工作伙伴。研究者在项目应用中登记现场补测任务，授权 Agent 读取同一条记录或起草下一项待办。提出操作的人确认后，团队成员便能在同一应用里看到新记录。
 
-**当前开放候选验收。** 桌面候选使用测试构建，正式签名、公证和公开更新通道仍待完成。需要立即部署服务的用户可以从已验收的提交构建。[候选源码](https://github.com/ZhuYanTech/scimate-desktop/tree/651d82641e5480624f03e9d45efb088826f8250d) · [正式发行列表](https://github.com/ZhuYanTech/scimate-desktop/releases)
+应用中心围绕项目选用少量工具。需要自己的现场复核表时，可以让 Agent 在应用中心创建专属工作台，再拿真实需求迭代。感谢优秀的 **Penguin Harness** 及其 **RSI（递归自我改进）机制**：研究者可以把漏报写成评测题，发起默认优化，用同一组题检验 Agent 的指引或技能。分数严格提高才保留新版本。详情见[树荫观测使用示例](../../docs/project-apps.md)。
 
-## 本版变化
+## 下载与首次运行
 
-- 首次打开桌面应用时，可选择个人或组织空间、填写工作台资料并预览主题。网页服务的部署者通过本机首次设置文件认领管理员账户。再次登录可以继续使用原来的项目。
-- 在「插件·应用」查看包的版本、原供应方和发行方。标准桌面候选随附一个科研项目包与十一个系统应用包。管理员审核收录后，项目所有者可以进一步授权给项目及其智能体。
-- 科研项目应用 `research-pm` 可接续经核验的旧包 1.1.3 和 1.1.4。迁移保留记录、修订和旧链接，并生成恢复快照。获授权的智能体可以起草科研待办，用户确认后才写入记录。
-- 四个桌面目标均在同一提交完成安装并以相同配置打开两次。另用隔离 npm 源从测试版 0.1.0 更新到 0.1.1，重启后读回原项目和安装标识。0.1.1 仅用于这次演练。服务器更新由部署者执行。[四架构验收运行](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589)
+| 平台 | 0.1.0 安装器 | 首次启动 |
+| --- | --- | --- |
+| macOS Apple Silicon | [DMG](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-darwin-arm64.dmg) · [应用 ZIP](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-darwin-arm64.zip) | 从 DMG 拖入「应用程序」后双击。 |
+| macOS Intel | [DMG](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-darwin-x64.dmg) · [应用 ZIP](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-darwin-x64.zip) | 在「关于本机」确认 Intel 处理器后选此版本。 |
+| Windows x64 | [EXE](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-win32-x64.exe) | 运行安装器，安装后从开始菜单打开。 |
+| Linux x86-64 | [AppImage](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-desktop-linux-x86_64.AppImage) | 赋予执行权限，再从下载目录运行。 |
 
-## 桌面试用
+下载后用 [SHA256SUMS](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/SHA256SUMS) 核对同名文件。两种 Mac 包均使用 ad hoc 签名，未经 Apple 公证。Windows 安装器无 Authenticode 签名。首次安装遇到系统验证提示时，见[按平台安装与启动](../../docs/installation.md)。本版尚未启用公开自动更新通道。
 
-打开表中候选构建页面，登录 GitHub，在 Artifacts 下选择表中对应名称，下载外层 ZIP 后解压。以下均为临时下载入口，工件于 **2026-12-12 11:34–11:39 UTC** 陆续到期。
+## 独立服务
 
-| 机器 | 安装方式 | 候选签名状态 | 工件 |
-| --- | --- | --- | --- |
-| Mac，Apple Silicon | 打开 DMG，复制应用至单独的测试位置；另附同架构应用 ZIP | 应用使用 ad hoc 签名，未做正式 Apple 公证 | [candidate-darwin-arm64](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589) |
-| Mac，Intel | 同上，选择 x64 | 应用使用 ad hoc 签名，未做正式 Apple 公证 | [candidate-darwin-x64](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589) |
-| Windows x64 | 运行解压得到的 NSIS `.exe` | 标准安装器未签 Authenticode；更新演练另用临时证书 | [candidate-win32-x64](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589) |
-| Linux x86-64 | 给解压得到的 `.AppImage` 添加执行权限并运行 | 候选包按 SHA-256 校验 | [candidate-linux-x86_64](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589) |
+在 macOS 或 Linux 下载[服务源码包](https://github.com/ZhuYanTech/scimate-desktop/releases/download/v0.1.0/scimate-0.1.0-source.tar.gz) 并校验。准备好 Git、Node.js 24+ 和 npm，在解压目录依次运行 `npm run setup`、`npm run build`、`npm start`。从服务机 `app/.data/首次设置.md` 中的一次性链接认领管理员，以后从 `http://localhost:7465` 进入。根脚本使用锁定的 Node 24.22.3 和 pnpm 11.18.0。服务更新由部署者执行。
 
-从本地审阅包取得文件后，在 `assets/` 中运行 `shasum -a 256 -c ../SHA256SUMS`（Linux 也可用 `sha256sum -c ../SHA256SUMS`）。Windows 可用 `Get-FileHash -Algorithm SHA256` 对照清单。Actions 页面上的 SHA-256 对应外层 ZIP；安装器的散列见随草稿提供的 `SHA256SUMS`。
+## 本版已验证的范围
 
-## 独立网页服务
-
-获取本地审阅包里的 `scimate-0.1.0-source.tar.gz`，或下载下方固定提交的源码。解压并进入含根 `package.json` 的目录。需要 Node/npm、Git 和网络。根脚本使用锁定的 Node 24.22.3 与 pnpm 11.18.0 安装和构建。[固定提交的源码压缩包](https://github.com/ZhuYanTech/scimate-desktop/archive/651d82641e5480624f03e9d45efb088826f8250d.tar.gz)
-
-```sh
-npm run setup
-npm run build
-npm start
-```
-
-在部署机器打开 `http://localhost:7465`，通过 `app/.data/首次设置.md` 完成管理员认领。网关及内部服务默认仅监听回环地址。macOS 也可以双击源码根目录的 `启动 SciMate.command`。服务源码包需构建后运行；本版未提供独立的预编译服务包、Docker 镜像或 npm 服务安装包。GitHub 自动生成的源码归档有自己的目录前缀和压缩字节，按固定提交识别。本地 `SHA256SUMS` 对应审阅包中同名的文件。
-
-SciMate 产品版本为 **0.1.0**，PenguinHarness **0.2.21** 是上游兼容基线。正式发布时，将在同一版本的 GitHub Release 上提供签名安装包、签名更新清单及校验文件。
-
-[产品 README](https://github.com/ZhuYanTech/scimate-desktop) · [候选源码与版本记录](https://github.com/ZhuYanTech/scimate-desktop/blob/651d82641e5480624f03e9d45efb088826f8250d/docs/release-0.1.0.md)
+- 桌面含科研项目包和十一个系统应用包。项目所有者按项目启用科研应用，并单独授权 Agent。已核验的旧版科研项目 1.1.3、1.1.4 可迁移，保留记录、修订与旧链接，迁移前保存恢复快照。
+- 四个桌面目标在同一源码上完成安装，以相同配置各打开两次。隔离 npm 源中还演练了 0.1.0 → 0.1.1，重启后读回原项目和安装标识。0.1.1 为演练版本。该测试没有覆盖真实用户机器上的 Gatekeeper 或 SmartScreen 提示。[四架构历史验收](https://github.com/ZhuYanTech/scimate-desktop/actions/runs/47514495589) · [验证记录](VERIFICATION.md)
+- SciMate 产品版本 **0.1.0**，Penguin Harness 兼容基线 **0.2.21**。本版资产对应[固定源码提交](https://github.com/ZhuYanTech/scimate-desktop/tree/651d82641e5480624f03e9d45efb088826f8250d)。[完整 Release](https://github.com/ZhuYanTech/scimate-desktop/releases/tag/v0.1.0)
