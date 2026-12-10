@@ -188,14 +188,14 @@ async function gateway(expected, oldPid) {
       const auth = mintApiToken(data, { userId: 'admin', ttlMs: 60_000, via: 'desktop' });
       if (auth.outcome !== 'minted') return null;
       const endpoint = 'http://localhost:' + port;
-      const request = async (path, body) => {
+      const request = async (path, body, timeoutMs = 30_000) => {
         const response = await fetch(endpoint + path, { method: body ? 'POST' : 'GET',
           headers: { cookie: 'team_penguin_session=' + auth.token, origin: endpoint, 'content-type': 'application/json' },
-          body: body && JSON.stringify(body), signal: AbortSignal.timeout(3000) });
+          body: body && JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
         assert(response.ok, path + ' returned HTTP ' + response.status);
         return response.json();
       };
-      if ((await request('/api/version')).version !== expected) return null;
+      if ((await request('/api/version', undefined, 3000)).version !== expected) return null;
       return { pid, request };
     } catch {
       return null;

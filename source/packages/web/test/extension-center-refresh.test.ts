@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Given an administrator has no current Project, checking host plugins still requests the index.
- * Given a forced check returns a partial registry failure, the previously listed published
- * package stays visible, while the page reports the failed source.
+ * When one source fails, keep known rows and apply versions received from healthy sources.
+ * After recovery, show the host update count and remove packages absent from the full response.
  */
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,15 +56,22 @@ afterEach(unmountAll);
 
 describe("manual host package check", () => {
   it("checks without a current Project and preserves known packages on partial source failure", async () => {
-    const previous = { plugins: [published], failures: [], pending: [] };
-    pluginIndex.accept(INDEX_KEY, previous);
-    vi.mocked(getPluginIndex).mockResolvedValue({ plugins: [], failures: [{ source: "https://index.example/index.json", error: "offline" }], pending: [] });
+    const retained = { ...published, name: "@example/offline" };
+    const updated = { ...published, version: "2.0.0", localInstall: { version: "1.0.0", libraryOnly: true, updateAvailable: true } };
+    pluginIndex.accept(INDEX_KEY, { plugins: [retained, published], failures: [], pending: [] });
+    const failures = [{ source: "https://index.example/index.json", error: "offline" }];
+    vi.mocked(getPluginIndex)
+      .mockResolvedValueOnce({ plugins: [updated], failures, pending: [] })
+      .mockResolvedValueOnce({ plugins: [updated], failures: [], pending: [] });
     await mount(h(ExtensionCenter, { children: h("div") }));
     const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent?.includes(en.extensionCenter.checkPackages));
     expect(button).toBeDefined();
     await click(button!);
     expect(getPluginIndex).toHaveBeenCalledWith(null, true);
-    expect(pluginIndex.get(INDEX_KEY).value).toEqual(previous);
+    expect(pluginIndex.get(INDEX_KEY).value).toEqual({ plugins: [updated, retained], failures, pending: [] });
     expect(document.body.textContent).toContain(en.extensionCenter.sourceUnavailable);
+    await click(button!);
+    expect(pluginIndex.get(INDEX_KEY).value?.plugins).toEqual([updated]);
+    expect(document.querySelector('[role="status"]')?.textContent).toBe(en.extensionCenter.tabUpdates(en.extensionCenter.plugins, 1));
   });
 });

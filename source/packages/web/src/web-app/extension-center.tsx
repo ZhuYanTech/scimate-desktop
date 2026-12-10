@@ -66,6 +66,12 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
       if (tab === "plugins") {
         const fresh = await getPluginIndex(null, true);
         if (fresh.failures?.length) {
+          const received = new Set(fresh.plugins.map((plugin) => plugin.name));
+          const previous = pluginIndex.get(INDEX_KEY).value?.plugins ?? [];
+          pluginIndex.accept(INDEX_KEY, {
+            ...fresh,
+            plugins: [...fresh.plugins, ...previous.filter((plugin) => !received.has(plugin.name))],
+          });
           setResult({ tab, text: copy.sourceUnavailable });
           return;
         }
@@ -94,6 +100,7 @@ export function ExtensionCenter({ children }: { children: ReactNode }) {
         count = systemAppUpdateCount(systemList.value.apps) + appUpdateCount(research.value);
       }
       if (count === 0) setResult({ tab, text: copy.noPackageUpdates });
+      else if (tab === "plugins" && !currentProject) setResult({ tab, text: copy.tabUpdates(copy.plugins, count) });
     } catch (error) {
       setResult({ tab, text: apiErrorText(error) });
     } finally {
