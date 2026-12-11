@@ -23,6 +23,9 @@ const result = spawnSync(process.execPath, [pnpm,
 ], {cwd:source, stdio:'inherit', env:buildEnv});
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
+// The production CLI serves its built-in reference manual from the server payload.
+const { copyDocsBundle } = await import('../source/scripts/docs-bundle.mjs');
+copyDocsBundle(source, fileURLToPath(new URL('../source/packages/server/dist/', import.meta.url)), { rebuild: true });
 const extension = spawnSync(process.execPath, ['packages/browser-extension/scripts/build.mjs'], {
   cwd: source,
   stdio: 'inherit',

@@ -9,7 +9,7 @@ if [ "$mode" = setup ]; then
   node scripts/prepare-local-tools.mjs
   export PATH="$root/penguin-local/node_modules/.bin:$PATH"
   # Select only the headless backend/CLI and Web dependency closure, not Electron.
-  pnpm --dir source --filter '@prismshadow/penguin-cli...' --filter '@prismshadow/penguin-server...' --filter '@prismshadow/penguin-web...' install --frozen-lockfile
+  pnpm --dir source --filter '@prismshadow/penguin-cli...' --filter '@prismshadow/penguin-server...' --filter '@prismshadow/penguin-web...' --filter '@prismshadow/penguin-docs...' install --frozen-lockfile
   exec node scripts/build-runtime.mjs
 fi
 export PATH="$root/penguin-local/node_modules/.bin:$PATH"

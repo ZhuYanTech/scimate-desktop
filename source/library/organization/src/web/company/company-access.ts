@@ -141,7 +141,7 @@ export function ProjectAccessDialog({ orgId, projectId, projectName, onClose, on
       h("div", { className: "flex shrink-0 items-center py-2" }, h(Checkbox, { checked: selected.has(key), disabled: locked,
         "aria-label": `${labels.selectResource} · ${resource.name}`, onChange: (checked: boolean) => togglePicked(key, checked) })),
       h("div", { className: "shrink-0 pt-1" }, resource.agent ? h(AgentAvatar, { id: resource.id, size: 32, src: avatarSrc(resource.id, null) })
-        : h(TileIcon, { shortcut: resource.app!, title: resource.name, size: 32 })),
+        : h(TileIcon, { shortcut: resource.app!, size: 32 })),
       h("div", { className: "min-w-0 flex-1" },
         h("div", { className: "flex min-w-0 flex-wrap items-center gap-2" },
           h("span", { className: "break-words text-sm font-semibold" }, resource.name),
