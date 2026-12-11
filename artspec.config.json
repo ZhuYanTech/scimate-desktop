@@ -1,0 +1,20 @@
+{
+  "repo": "ZhuYanTech/scimate-desktop",
+  "languages": ["en", "zh"],
+  "rfcs": {
+    "dir": "rfcs",
+    "prefix": "SRFC",
+    "label": "request-for-comments",
+    "requiredSections": ["Summary", "Motivation", "Specification", "Changes"],
+    "headings": {
+      "en": { "changes": "Changes", "invariants": "Invariants" },
+      "zh": { "changes": "变更记录", "invariants": "不变量" }
+    },
+    "requireCategory": true,
+    "invariantsStyle": "blockquote"
+  },
+  "changelog": {
+    "dir": "changelog/entries",
+    "unreleasedDir": "unreleased"
+  }
+}
