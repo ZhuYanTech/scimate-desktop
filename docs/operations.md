@@ -8,7 +8,7 @@ SciMate 通过本机网关提供个人与组织工作空间。默认运行链路
 
 | 位置 | 职责 |
 | --- | --- |
-| `source/` | PenguinHarness v0.2.21 的 pnpm 工作区。上游提交登记在根 package.json 的 penguinUpstreamCommit 字段。网页含 SciMate 的个人和组织界面，`packages/server` 提供原生后端，`packages/desktop` 提供 Electron 窗口、登录和退出生命周期。 |
+| `source/` | PenguinHarness v0.2.22 的 pnpm 工作区。上游提交登记在根 package.json 的 penguinUpstreamCommit 字段。网页含 SciMate 的个人和组织界面，`packages/server` 提供原生后端，`packages/desktop` 提供 Electron 窗口、登录和退出生命周期。 |
 | `app/gateway/` | SciMate 服务入口 `server.mjs`、共用 HTTP/WebSocket 路由 `routes.mjs` 和原生客户端 `native-client.mjs`。组织、资源授权、引导与模型代理同在此处。 |
 | `app/desktop/` | SciMate 桌面接入。`embedded.mjs` 在原生桌面子进程中启动包内后端、挂载同一网关，并把网关端口交给窗口。`electron-builder.cjs` 定义本机应用标识与打包配置。 |
 | `scripts/`、`penguin-local/` | 根命令使用的安装、构建和打包脚本，以及锁定的 Node/pnpm 工具。 |

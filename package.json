@@ -15,5 +15,5 @@
     "desktop:pack": "sh scripts/desktop-pack.sh",
     "desktop": "open \"artifacts/desktop/Zhuyan SciMate.app\""
   },
-  "penguinUpstreamCommit": "6e3b4adc6600857ffca1512f00b08d93aea3b2cc"
+  "penguinUpstreamCommit": "38633458658bf45575cae9004893152838f97151"
 }

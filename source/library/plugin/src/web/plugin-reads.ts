@@ -15,10 +15,8 @@
  * per-Agent installs, which a reload would otherwise lose for every machine, are
  * agent-installs.ts.
  */
-import type {
-  InstalledPluginsResponse,
-  PluginMarketResponse,
-} from "@prismshadow/penguin-server/api";
+import type { InstalledPluginsResponse } from "@prismshadow/penguin-library-machine/contract";
+import type { PluginMarketResponse } from "@prismshadow/penguin-library-plugin/types";
 import { createReadStore, readKey } from "@prismshadow/penguin-web/internal";
 export {
   INDEX_KEY, INDEX_RECHECK_MS, LIBRARY_KEY, pluginIndex, pluginLibrary, useLocalPluginIndex,

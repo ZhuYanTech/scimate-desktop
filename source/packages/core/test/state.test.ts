@@ -68,6 +68,7 @@ import {
   type SystemConfig,
 } from "../src/state/index.js";
 import { DEFAULT_COMMAND_POLICY_RULES } from "../src/state/command-policy-defaults.js";
+import { evaluateCommandPolicy } from "../src/internal/command-policy.js";
 import { seedProject, seededProjectConfig } from "./seeded-project.js";
 import { sessionEnvironment } from "../src/internal/session-support.js";
 
@@ -1436,9 +1437,11 @@ describe("project-config round trip", () => {
 });
 
 describe("command_policy (sandbox command policy block)", () => {
-  it("the default config seeds the factory rules (model-presets philosophy)", () => {
+  it("the default config seeds the factory rules (model-presets philosophy), switched off", () => {
     const cfg = defaultProjectConfig();
     expect(cfg.command_policy?.rules).toEqual(DEFAULT_COMMAND_POLICY_RULES);
+    // A new Project's policy matches nothing until a person switches it on.
+    expect(evaluateCommandPolicy("rm -rf /", cfg.command_policy)).toBeNull();
     // Seeding copies the list: mutating a seeded config must not touch the constant.
     cfg.command_policy!.rules!.pop();
     expect(defaultProjectConfig().command_policy?.rules).toEqual(DEFAULT_COMMAND_POLICY_RULES);
@@ -1472,6 +1475,7 @@ describe("command_policy (sandbox command policy block)", () => {
     cfg.command_policy = { rules: [] };
     await saveProjectConfig(tmpRoot, DEFAULT_PROJECT_ID, cfg);
     expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual({
+      enabled: false,
       rules: [],
     });
   });
@@ -1483,7 +1487,7 @@ describe("command_policy (sandbox command policy block)", () => {
       file,
       [
         "[command_policy]",
-        'enabled = "off"', // wrong type -> dropped -> defaults to enabled
+        'enabled = "on"', // legacy non-boolean switch was effectively on
         "[[command_policy.rules]]",
         'name = "ok-rule"',
         'pattern = "\\\\bcurl\\\\b"',
@@ -1499,20 +1503,21 @@ describe("command_policy (sandbox command policy block)", () => {
     );
     const loaded = await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID);
     expect(loaded.command_policy).toEqual({
+      enabled: true,
       rules: [{ name: "ok-rule", pattern: "\\bcurl\\b" }],
     });
 
     await fs.writeFile(file, '[command_policy]\nrules = "strict"\n', "utf8");
-    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toBeUndefined();
+    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual({ enabled: true });
   });
 
-  it("drops the block entirely when it is not a table or nothing valid remains", async () => {
+  it("preserves the legacy effective switch when the old block has no valid keys", async () => {
     const file = projectConfigPath(tmpRoot, DEFAULT_PROJECT_ID);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, 'command_policy = "strict"\n', "utf8");
-    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toBeUndefined();
+    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual({ enabled: true });
     await fs.writeFile(file, '[command_policy]\nenabled = "banana"\n', "utf8");
-    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toBeUndefined();
+    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual({ enabled: true });
   });
 });
 

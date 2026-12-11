@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { Button, EmptyState } from "@prismshadow/penguin-ui";
-import definitions from "../../../server/src/workbenches/shipped-apps.json";
+import definitions from "../../../../library/workbench/src/shipped-apps.json";
 import { S } from "./strings";
 import { useAuth } from "../state/auth";
 import { isAppCenterRoute, isLegacyPluginRoute } from "./app-center-path";

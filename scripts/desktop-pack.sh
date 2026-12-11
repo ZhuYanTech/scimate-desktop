@@ -13,7 +13,7 @@ if [ "${SCIMATE_DESKTOP_KIND:-local}" = fixture ]; then output="$output/update-f
 output=${SCIMATE_DESKTOP_OUTPUT_DIR:-"$output"}
 appname='Zhuyan SciMate.app'
 mkdir -p "$output"
-git ls-files -co --deduplicate --exclude-standard -z -- source app/brand app/gateway app/desktop app/release penguin-local scripts package.json |
+git ls-files -co --deduplicate --exclude-standard -z -- source app/brand app/gateway app/desktop app/release penguin-local scripts package.json NOTICE.md |
   node -e 'const fs = require("node:fs"); const paths = fs.readFileSync(0).toString().split("\0"); for (const path of paths) if (path && fs.existsSync(path)) process.stdout.write(path + "\0");' > "$stage/inputs"
 rsync -a --from0 --files-from="$stage/inputs" ./ "$stage/"
 cd "$stage"

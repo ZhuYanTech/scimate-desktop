@@ -28,9 +28,10 @@ import { Bind, Component, Interface, Use } from "@prismshadow/penguin-core/kerne
 import type { AppEnv } from "@prismshadow/penguin-library-auth/middleware";
 import type { Hono } from "hono";
 import type { ClassCtx, Opaque } from "@prismshadow/penguin-core/kernel";
-import { versionRoutes } from "../http/routes/version.js";
+import { versionRoutes } from "@prismshadow/penguin-library-setting/version-routes";
 import type { Clock, Config } from "../hmr/capabilities.js";
 import { processRestart } from "./process-restart.js";
+import { versionReport } from "../version-report.js";
 import type { UpdateJob } from "./update-job.js";
 import type { HarnessHistoryIface } from "./harness-history.js";
 import { fetchRelease, isNewer, releasePage, releaseVersion, RegistryError } from "../scimate-release.mjs";
@@ -222,6 +223,12 @@ export class VersionRoutes {
       // The platform's own, claimed from nothing: the environment and the process it runs in.
       restart: processRestart(),
       history: this.history,
+      operatorManaged: releaseVersion(process.env.SCIMATE_PRODUCT_VERSION),
+      versionReport: async (root) => {
+        const report = await versionReport(root);
+        const productVersion = process.env.SCIMATE_PRODUCT_VERSION;
+        return releaseVersion(productVersion) ? { ...report, version: productVersion } : report;
+      },
     });
   }
 }

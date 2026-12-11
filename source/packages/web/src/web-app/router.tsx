@@ -1,5 +1,6 @@
 import { routeSystemApp, SystemAppPage, SystemGate, SystemPolicyProvider } from "../lib/system-policy";
 import { routePathOf, type WebAppPage } from "./page-table";
+import { matchLivePage } from "./match-live-page";
 import { WebAppPagesProvider, useWebAppPages, useWebAppPagesPending } from "./contributions";
 /**
  * Router: /login is public; all other routes go through the RequireAuth guard (redirects to
@@ -59,18 +60,11 @@ import { AppCenterPage } from "@prismshadow/penguin-library-workbench/web/app-ce
 import { COMPANY_SETTINGS_PATH, CompanyModelsRedirect, CompanySettingsPage } from "@prismshadow/penguin-library-organization/web/company/company-resources";
 import { webAppDeps } from "./deps";
 import { ExtensionCenter, LegacyPluginsRedirect } from "./extension-center";
-function RequireAuth() {
+function AuthenticatedShell() {
   const auth = useAuth();
-  const { user } = auth;
   const Setup = isDesktopShellWindow(auth) ? DesktopOnboarding : OnboardingGate;
   const location = useLocation();
   const { sessionProviders, userEvents } = webAppDeps.useDeps();
-  // Plugin-contributed grammars, adopted once for the signed-in tree (see the hook). Called
-  // before the early returns, because a hook cannot be conditional; it fetches only once a user
-  // is signed in.
-  useRuntimeLanguages(user != null);
-  if (user === undefined) return null; // GET /api/me is still initializing
-  if (user === null) return <Navigate to="/login" replace />;
   // The contributed providers nest outermost first, inside the session list they may read.
   const layout = sessionProviders.reduceRight<React.ReactNode>(
     (inner, { id, Component }) => <Component key={id}>{inner}</Component>,
@@ -90,17 +84,30 @@ function RequireAuth() {
   );
 }
 
-/**
- * Login guard without the app shell: the terminal page is a standalone full-window surface
- * (no sidebar, no Project context), it only needs the user to be signed in — the terminal
- * WebSocket authenticates with the same session cookie. A workflow's page as the whole app
- * is the other one; the command palette it mounts is the way back.
- */
-function RequireAuthBare({ children }: { children: React.ReactNode }) {
+function RequireAuth() {
   const { user } = useAuth();
-  if (user === undefined) return null;
+  const location = useLocation();
+  const pages = useWebAppPages();
+  const pending = useWebAppPagesPending();
+  // Plugin-contributed grammars, adopted once for signed-in views (shell and runtime bare pages).
+  useRuntimeLanguages(user != null);
+  if (user === undefined) return null; // GET /api/me is still initializing
   if (user === null) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+  const winner = matchLivePage(pages, location);
+  if (winner?.frame === "bare") {
+    const barePages = pages.filter((page) => page.frame === "bare");
+    return (
+      <Routes>
+        {barePages.map((page) => (
+          <Route key={page.id} path={page.path} element={<BarePage id={page.id} />} />
+        ))}
+      </Routes>
+    );
+  }
+  if (pending && location.pathname !== "/" && (winner === undefined || winner.path === "*")) {
+    return null;
+  }
+  return <AuthenticatedShell />;
 }
 
 /** When already logged in, visiting /login redirects to WebApp's home (company mode's `home` page). */
@@ -197,30 +204,15 @@ function RouteCrash() {
  * are read and mounted under the organization layout by OrgRoutes
  * (library/organization/src/web/company/org-routes.tsx).
  */
-function appRoutes(pages: readonly WebAppPage[]) {
+function appRoutes() {
   return createRoutesFromElements(
     <Route element={<RootFrame />} errorElement={<RouteCrash />}>
       <Route path="/login" element={<LoginRoute />} />
-      {pages
-        .filter((page) => page.frame === "bare")
-        .map(({ id, path, Component }) => (
-          <Route
-            key={id}
-            path={path}
-            element={
-              <RequireAuthBare>
-                <BarePage id={id} />
-              </RequireAuthBare>
-            }
-          />
-        ))}
+      {/* All signed-in routes (static/runtime bare and shell) go through one ranked auth gate so
+          runtime bare pages rank fairly against static bare and shell routes and keep URL decoding.
+          Keep the child `<Route path="*" element={<ShellRoutes />} />` so PageArea's `<Outlet />`
+          still mounts shell routes when no workspace pane is active (e.g. `/`, `/agents`). */}
       <Route element={<RequireAuth />}>
-        {/* Admin-only pages are refused server-side (403); the sidebar hides their row, so a
-            member only ever reaches one by typing the URL. Company mode is one page, /org/*,
-            whose nested routes are its own (library/organization/src/web/company/org-routes.tsx). `/` and every
-            path nothing else matches lead home, which depends on the mode: company mode
-            contributes that page too (path `*`). Settings and user management live in the
-            settings dialog now (see SettingsDialog); their old routes fall through to it. */}
         <Route path="*" element={<ShellRoutes />} />
       </Route>
     </Route>,
@@ -251,17 +243,13 @@ export interface AppRouterProps {
 }
 
 export function AppRouter({ initialPath }: AppRouterProps = {}) {
-  const { pages } = webAppDeps.useDeps();
   // withPageTransitions replaces this router's `navigate`: a navigation that changes the page
   // asks for the theme's view transition (page-transitions.ts). A navigate that behaves
   // differently from React Router's own starts there.
   const [router] = useState(() =>
     initialPath === undefined
-      ? (browserRouter ??= withPageTransitions(
-          createBrowserRouter(appRoutes(pages)),
-          () => livePages,
-        ))
-      : createMemoryRouter(appRoutes(pages), { initialEntries: [initialPath] }),
+      ? (browserRouter ??= withPageTransitions(createBrowserRouter(appRoutes()), () => livePages))
+      : createMemoryRouter(appRoutes(), { initialEntries: [initialPath] }),
   );
   // A problem report names the page by its route's pattern, never by the ids in the address.
   useLayoutEffect(
@@ -272,7 +260,12 @@ export function AppRouter({ initialPath }: AppRouterProps = {}) {
     [router],
   );
   useEffect(() => {
-    setReportRoute(() => routePattern(router.state.matches));
+    setReportRoute(() => {
+      const staticPattern = routePattern(router.state.matches);
+      if (staticPattern !== null && staticPattern !== "*" && staticPattern !== "/*")
+        return staticPattern;
+      return matchLivePage(livePages, router.state.location)?.path ?? staticPattern;
+    });
     return () => setReportRoute(null);
   }, [router]);
   return (

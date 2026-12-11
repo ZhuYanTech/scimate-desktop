@@ -36,7 +36,6 @@ import {
   type ProjectApp as App,
   type ProjectAppCandidate,
   useLocale,
-  BRAND_LOGO_URL,
   apiFetch,
   apiErrorText,
   S,
@@ -361,11 +360,8 @@ export function AppMarket({
   function cover(item: MarketItem) {
     return (
       <Cover
-        eager
-        seed={item.key}
-        logo={BRAND_LOGO_URL}
         icon={item.icon ?? null}
-        image={item.preview ? { src: item.preview } : null}
+        shot={item.preview ? { src: item.preview, eager: true } : null}
       />
     );
   }

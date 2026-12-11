@@ -45,4 +45,4 @@ npm start
 - [首发说明](changelog/0.1.0/RELEASE.md)记录签名状态、实测范围及更新演练。[官网源码与预览](website/README.md)
 - [GitHub Issues](https://github.com/ZhuYanTech/scimate-desktop/issues) 接受问题与建议。请附操作系统、使用方式、版本、复现步骤，提交前移除认领链接和凭据。
 - [开发指引](AGENTS.md)和[运行维护手册](docs/operations.md)涵盖源码开发、端口、组织授权及兼容前端。
-- SciMate 由 ZhuYanTech 发行，基于 PenguinHarness 0.2.21。上游代码采用 Apache-2.0，品牌、字体和第三方部件见各自声明。[项目 NOTICE](NOTICE.md) · [上游许可证](source/LICENSE) · [第三方声明](source/THIRD-PARTY-NOTICES.md)
+- SciMate 由 ZhuYanTech 发行，基于 PenguinHarness 0.2.22。上游代码采用 Apache-2.0，品牌、字体和第三方部件见各自声明。[项目 NOTICE](NOTICE.md) · [上游许可证](source/LICENSE) · [第三方声明](source/THIRD-PARTY-NOTICES.md)
