@@ -18,7 +18,8 @@
  * dependency order. The gallery only needs JavaScript from the server bundle.
  */
 import { execSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mountSite } from "./mount-site.mjs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -104,26 +105,12 @@ if (strays.length > 0) {
 }
 
 const landingDist = join(pkgDir("landing"), "dist");
-for (const [pkg, dir] of [
-  ["docs", "docs"],
-  ["ui-gallery", "gallery"],
-]) {
-  const target = join(landingDist, dir);
-  rmSync(target, { recursive: true, force: true });
-  cpSync(join(pkgDir(pkg), "dist"), target, { recursive: true });
-}
-
-// Mount the static API reference site at `<base>docs/reference/`. Its pages use purely
-// relative links (`./`, `../`), so mounting it after `straysIn("docs", ...)` works at any
-// BASE_PATH without rebasing, and filtering out `.penguin-refs-generated` keeps internal
-// generator metadata out of the deployed artifact.
-const referenceSrc = join(pkgDir("docs"), "references", "dist", "references");
 const referenceTarget = join(landingDist, "docs", "reference");
-rmSync(referenceTarget, { recursive: true, force: true });
-cpSync(referenceSrc, referenceTarget, {
-  recursive: true,
-  filter: (src) => basename(src) !== ".penguin-refs-generated",
-});
+mountSite(landingDist, [
+  ["docs", join(pkgDir("docs"), "dist")],
+  ["gallery", join(pkgDir("ui-gallery"), "dist")],
+  ["docs/reference", join(pkgDir("docs"), "references", "dist", "references")],
+]);
 
 /** Routes under `/docs/reference/` derived directly from the copied HTML index files. */
 function referenceRoutes(dir) {

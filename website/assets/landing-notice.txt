@@ -5,3 +5,5 @@ https://github.com/Prism-Shadow/penguin-harness/tree/b278a3bc10bdc0251d04b10d05c
 License text distributed alongside this notice: Apache-2.0.txt
 
 ZhuYanTech adapted the landing page's hero layout, dotted background, color emphasis, window frame, section spacing and responsive design into static HTML and CSS for SciMate. SciMate provides its own mark, Chinese product copy, screenshots, navigation and installation instructions. PenguinHarness and its contributors retain their respective rights.
+
+The API reference under docs/reference/ is generated from the bundled PenguinHarness v0.2.22 sources and executable documentation examples. Website assembly shares its section mounting code with the upstream landing/docs build. See Apache-2.0.txt, third-party-notices.txt and scimate-notice.txt in this directory for licenses and attributions.
