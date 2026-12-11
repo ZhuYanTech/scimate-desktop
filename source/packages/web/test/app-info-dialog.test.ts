@@ -5,7 +5,7 @@
  * the header's close button. It does not check whether an element is hidden. A Tab stop inside a
  * folded panel cannot take focus, so Tab stalls on it instead of moving.
  *
- * - With both folds closed, the folded panels are mounted (`aria-controls` resolves) but empty.
+ * - With licences closed, the product links are reachable and the licence panel is empty.
  *   The last stop is the licences fold, so Tab from it wraps to the close button, and Shift+Tab
  *   from the close button comes back to it.
  * - Opened, the licences fold's links and buttons join the ring after its toggle, and Tab from
@@ -27,9 +27,6 @@ const props = (over: Partial<AppInfoBodyProps> = {}): AppInfoBodyProps => ({
   currentVersion: "0.2.13",
   buildDate: "2026-09-15",
   locale: "zh",
-  notesExpanded: false,
-  onToggleNotes: () => {},
-  notesPanelId: "notes-panel",
   licensesExpanded: false,
   onToggleLicenses: () => {},
   licensesPanelId: "licenses-panel",
@@ -76,13 +73,14 @@ afterEach(() => {
 });
 
 describe("the App info dialog's Tab ring", () => {
-  it("with both folds closed, Tab wraps from the licences fold to the close button and back", () => {
+  it("with licences closed, Tab wraps from the licences fold to the close button and back", () => {
     const html = render();
     const ring = tabRing(html);
     const licenses = ring.indexOf(S.appInfo.licenses);
 
-    // Both panels are mounted for their toggles' aria-controls, and fold nothing focusable away.
-    expect(panelContent(html, "notes-panel")).toBe("");
+    const notes = ring.findIndex((label) => label.includes("zhuyantech.github.io/scimate-desktop/changes.html"));
+    expect(notes).toBeGreaterThan(0);
+    expect(notes).toBeLessThan(licenses);
     expect(panelContent(html, "licenses-panel")).toBe("");
     expect(licenses).toBe(ring.length - 1);
     expect(ring[nextFocusIndex(ring.length, licenses, false)]).toBe(CLOSE);
@@ -90,7 +88,7 @@ describe("the App info dialog's Tab ring", () => {
   });
 
   it("opened, the licences join the ring after their toggle, and Tab still wraps to the close button", () => {
-    const html = render({ licensesExpanded: true, notesExpanded: true });
+    const html = render({ licensesExpanded: true });
     const ring = tabRing(html);
     const licenses = ring.indexOf(S.appInfo.licenses);
 

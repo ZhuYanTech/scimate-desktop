@@ -211,7 +211,7 @@ export function noteMainWindowShown(): void {
 
 // The upstream updater handles its own install/quit lifecycle. SciMate provides
 // implementations through its compile-time updater entry point.
-export function finishUpdateOnQuit(): void {}
+export function finishUpdateOnQuit(): void | Promise<void> {}
 export function cancelUpdateQuit(): void {}
 export function runFixtureUpdaterProbe(): void {}
 

@@ -56,12 +56,10 @@ import {
 import { useVersionInfo } from "../../lib/use-version-info";
 import { useLocale } from "../../state/locale";
 import { CreditsList } from "./credits-list";
-import { ReleaseNotesList } from "./release-notes-list";
 import { VersionStamp } from "./version-stamp";
 import { toldNode } from "../../lib/failure";
 
-const REPOSITORY_URL = brand.upstreamRepository;
-const RELEASES_URL = "https://github.com/ZhuYanTech/scimate-desktop/releases";
+const RELEASES_URL = `${brand.repository}/releases`;
 
 export function AppInfoDialog() {
   useUpdateFlowOwner();
@@ -93,9 +91,7 @@ function AppInfoContent({
 }) {
   const { locale } = useLocale();
   const { version } = useVersionInfo(false);
-  const [notesExpanded, setNotesExpanded] = useState(false);
   const [licensesExpanded, setLicensesExpanded] = useState(false);
-  const notesPanelId = useId();
   const licensesPanelId = useId();
   // The stamped date is the server's build's: shown only beside that same version (the shell's
   // window names its own, which is the same build in every install).
@@ -108,9 +104,6 @@ function AppInfoContent({
       currentVersion={currentVersion}
       buildDate={buildDate}
       locale={locale}
-      notesExpanded={notesExpanded}
-      onToggleNotes={() => setNotesExpanded((v) => !v)}
-      notesPanelId={notesPanelId}
       licensesExpanded={licensesExpanded}
       onToggleLicenses={() => setLicensesExpanded((v) => !v)}
       licensesPanelId={licensesPanelId}
@@ -125,9 +118,6 @@ export interface AppInfoBodyProps {
   /** The running build's stamped date, or null when there is none to show. */
   buildDate: string | null;
   locale: "zh" | "en";
-  notesExpanded: boolean;
-  onToggleNotes: () => void;
-  notesPanelId: string;
   licensesExpanded: boolean;
   onToggleLicenses: () => void;
   licensesPanelId: string;
@@ -146,16 +136,12 @@ export function AppInfoBody(props: AppInfoBodyProps) {
       {mode !== "none" && (
         <RuledSection level={3} title={mode === "release" ? S.update.componentTitle : S.update.title}>
           <UpdateStatus mode={mode} flow={flow} />
-          <p className="mt-3 text-xs text-fg-muted">{S.update.unresponsiveHint}</p>
+          {mode === "release" && <p className="mt-3 text-xs text-fg-muted">{S.update.operatorManaged}</p>}
         </RuledSection>
       )}
-      <ReleaseNotesList
-        currentVersion={currentVersion}
-        locale={props.locale}
-        expanded={props.notesExpanded}
-        onToggle={props.onToggleNotes}
-        panelId={props.notesPanelId}
-      />
+      <RuledSection level={3} title={S.appInfo.releaseNotes}>
+        <AddressLink href={`${brand.homepage}changes.html`} />
+      </RuledSection>
       <Credits
         expanded={props.licensesExpanded}
         onToggle={props.onToggleLicenses}
@@ -186,6 +172,7 @@ function Identity({
       />
       <div className="min-w-0">
         <p className="text-lg font-semibold">{S.appName}</p>
+        <p className="text-sm text-fg-muted">{S.appInfo.description}</p>
         {currentVersion !== null && (
           <p className="text-sm text-fg-muted">
             <VersionStamp version={currentVersion} buildDate={buildDate} locale={locale} />
@@ -195,9 +182,13 @@ function Identity({
       {/* Each pair's wrapper dissolves into the two-column grid above the phone breakpoint. */}
       <dl className="col-span-2 space-y-2 text-sm sm:col-span-1 sm:col-start-2 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-1 sm:space-y-0">
         <div className="sm:contents">
+          <dt className="text-fg-muted">{S.appInfo.homepage}</dt>
+          <dd className="min-w-0"><AddressLink href={brand.homepage} /></dd>
+        </div>
+        <div className="sm:contents">
           <dt className="text-fg-muted">{S.appInfo.repository}</dt>
           <dd className="min-w-0">
-            <AddressLink href={REPOSITORY_URL} />
+            <AddressLink href={brand.repository} />
           </dd>
         </div>
       </dl>
@@ -243,7 +234,7 @@ function Body({ mode, flow }: { mode: UpdateMode; flow: UpdateFlow }): ReactNode
           )}
           <p className="text-sm text-gray-600 dark:text-gray-400">
             {flow.operatorManaged
-              ? S.update.operatorManaged
+              ? null
               : !flow.canInstall
               ? S.update.adminOnly
               : mode === "client"
@@ -310,6 +301,7 @@ function Body({ mode, flow }: { mode: UpdateMode; flow: UpdateFlow }): ReactNode
           </p>
           {flow.message !== null && <p className="text-sm">{flow.message}</p>}
           {flow.detail !== null && <OutputTail text={flow.detail} />}
+          <ReleasesLink href={RELEASES_URL}>{S.update.openReleases}</ReleasesLink>
         </>
       );
     case "unsupported":
@@ -383,14 +375,16 @@ function nextStep(mode: UpdateMode, flow: UpdateFlow): ReactNode {
     case "disabled":
       // Checks are off on the server, and a forced check answers the same: the body's Releases
       // link is the way to look.
-      return null;
+      return check;
     case "available":
       // A non-admin on a server reads the offer; the body says the update is an admin's.
-      return flow.canInstall ? (
+      return <>
+        {check}
+        {flow.canInstall && (
         <Button size="sm" variant="primary" onClick={() => void downloadUpdate()}>
           {S.update.downloadAndInstall}
         </Button>
-      ) : null;
+      )}</>;
     case "ready":
       // A server's manual restart is the user's, in a terminal; the body says how. The shell can
       // always be asked again — a restart it did not make leaves the button for another try.
@@ -412,7 +406,7 @@ function nextStep(mode: UpdateMode, flow: UpdateFlow): ReactNode {
       // A server refusal is a fact about the install; the check can still run again. The
       // shell's refusal (a dev run, a package-managed Linux install) is the same whatever a
       // check would say.
-      return mode === "release" ? check : null;
+      return check;
     case "checking":
     case "downloading":
     case "restarting":
@@ -440,6 +434,7 @@ function Credits({
   return (
     <RuledSection level={3} title={S.appInfo.credits}>
       <p className="text-sm text-fg-muted">{S.appInfo.copyright}</p>
+      <AddressLink href={brand.upstreamRepository} />
       <button
         type="button"
         aria-expanded={expanded}

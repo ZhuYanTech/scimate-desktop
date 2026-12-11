@@ -28,7 +28,6 @@ function fixture(t) {
       path,
       req: Object.assign(Readable.from([JSON.stringify(body)]), { method }),
       project,
-      projectId: project.projectId,
       rpc,
       dataDir,
       ...context,
@@ -111,7 +110,7 @@ test("stage transitions, dated assignments and artifacts survive reopening", asy
         "/",
         "GET",
         {},
-        { project: { createdAt: 43, ownerUserId: "owner" } },
+        { project: { projectId: "review", createdAt: 43, ownerUserId: "owner" } },
       )
     ).data.items.length,
     0,

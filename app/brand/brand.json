@@ -9,5 +9,7 @@
     "192": "/brand/scimate-192-0d3e4cb34e.png",
     "512": "/brand/scimate-512-1fa1b5d2fa.png"
   },
+  "homepage": "https://zhuyantech.github.io/scimate-desktop/",
+  "repository": "https://github.com/ZhuYanTech/scimate-desktop",
   "upstreamRepository": "https://github.com/Prism-Shadow/penguin-harness"
 }

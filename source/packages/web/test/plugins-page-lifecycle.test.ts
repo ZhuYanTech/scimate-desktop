@@ -12,7 +12,8 @@
  * - Given the server answers while still reading a source, the page says so and lists what has
  *   answered; it reads the registry again after a pause, not before, and once the source has
  *   answered its plugins list, the note goes and the reads stop.
- * - Given a re-read fails, the rows already listed stay, the note goes and the reads stop. */
+ * - Given a re-read fails, the rows already listed stay; Retry and the next visible periodic
+ *   check can read again after the source recovers. */
 import { act, createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstalledPluginsResponse } from "@prismshadow/penguin-server/api";
@@ -364,17 +365,29 @@ describe("the registry's sources", () => {
     expect(api.getPluginIndex).toHaveBeenCalledTimes(2);
   });
 
-  it("a re-read that fails keeps the rows already listed, and stops reading", async () => {
+  it("keeps known rows after a failed read and retries on request and on the next visible interval", async () => {
     vi.mocked(api.getPluginIndex)
       .mockResolvedValueOnce({ plugins: [shipped], failures: [], pending: [source] })
-      .mockRejectedValueOnce(new Error("offline"));
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("still offline"))
+      .mockResolvedValueOnce({ plugins: [shipped, published], failures: [], pending: [] });
     await mount(h(PluginsPage));
     await advance(INDEX_RECHECK_MS);
     expect(api.getPluginIndex).toHaveBeenCalledTimes(2);
     expect(row("sandbox-bwrap")).not.toBeNull();
     expect(pendingNote()).toBe(false);
 
-    await advance(INDEX_RECHECK_MS * 3);
-    expect(api.getPluginIndex).toHaveBeenCalledTimes(2);
+    const retry = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes(en.common.retry));
+    expect(retry).toBeDefined();
+    await act(async () => {
+      retry!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.getPluginIndex).toHaveBeenCalledTimes(3);
+    expect(row("sandbox-bwrap")).not.toBeNull();
+
+    await advance(60_000 - INDEX_RECHECK_MS);
+    expect(api.getPluginIndex).toHaveBeenCalledTimes(4);
+    expect(row("published")).not.toBeNull();
   });
 });

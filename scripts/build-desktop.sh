@@ -14,6 +14,13 @@ if [ "$SCIMATE_DESKTOP_KIND" = release ]; then
   # Packaging inputs are explicit; do not inherit an operator's instance catalogues.
   export SCIMATE_APP_CATALOG="${SCIMATE_BUNDLED_APP_CATALOG:-}"
   export SCIMATE_SYSTEM_APP_CATALOG="${SCIMATE_BUNDLED_SYSTEM_APP_CATALOG:-}"
+  if [ "$phase" != pack ]; then
+    test -d "${SCIMATE_APP_CATALOG:?Provide the reviewed research application catalog}" &&
+      test -d "${SCIMATE_SYSTEM_APP_CATALOG:?Provide the reviewed system application catalog}" || {
+      echo 'Release application catalog directories are unavailable.' >&2
+      exit 1
+    }
+  fi
   if [ "$phase" != prepare ]; then
     case "$platform" in
       darwin) : "${CSC_LINK:?Apple Developer ID certificate required}" "${APPLE_API_KEY:?notarization key path required}" ;;
@@ -24,10 +31,12 @@ else
   export CSC_IDENTITY_AUTO_DISCOVERY=false
   unset CSC_LINK WIN_CSC_LINK CSC_KEY_PASSWORD WIN_CSC_KEY_PASSWORD
 fi
+bootstrap_node=$(command -v node)
 export PATH="$root/penguin-local/node_modules/.bin:$PATH"
 prepare() (
   unset CSC_LINK WIN_CSC_LINK CSC_KEY_PASSWORD WIN_CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
   npm ci --prefix penguin-local
+  "$bootstrap_node" scripts/prepare-local-tools.mjs
   (cd source && pnpm --filter '@prismshadow/penguin-desktop...' --filter '@prismshadow/penguin-web...' --filter './plugins/*...' install --frozen-lockfile)
   node source/packages/desktop/node_modules/electron/install.js
   if [ -z "${SCIMATE_PTY_DIR:-}" ]; then
@@ -49,11 +58,19 @@ prepare() (
     dist/install-image.gz
   cp ../../LICENSE dist/PenguinHarness-LICENSE
   cp ../../THIRD-PARTY-NOTICES.md dist/PenguinHarness-THIRD-PARTY-NOTICES.md
+  cp ../../../NOTICE.md dist/SciMate-NOTICE.md
 )
 if [ "$phase" != pack ]; then prepare; fi
 if [ "$phase" = prepare ]; then exit 0; fi
 cd source/packages/desktop
 test -s dist/main.js && test -s dist/gateway.js && test -s dist/install-image.gz || exit 1
+if [ "$SCIMATE_DESKTOP_KIND" = release ]; then
+  if [ -z "$(find dist/app-catalog -type f -name '*.zip' -print -quit)" ] ||
+     [ -z "$(find dist/system-app-catalog -type f -name '*.tgz' -print -quit)" ]; then
+    echo 'The prepared release payload must contain both reviewed application catalogs.' >&2
+    exit 1
+  fi
+fi
 if [ "$SCIMATE_DESKTOP_KIND" = release ] &&
    grep -E 'PENGUIN_UPDATE_FEED_URL|PENGUIN_UPDATE_SPEED_PROBE|PENGUIN_DESKTOP_SMOKE|SCIMATE_DESKTOP_UPDATE_PROBE|SCIMATE_APP_SOURCE_FIXTURE_ORIGIN' dist/main.js dist/gateway.js; then
   echo 'Release shell contains an update or smoke test override.' >&2
@@ -61,8 +78,13 @@ if [ "$SCIMATE_DESKTOP_KIND" = release ] &&
 fi
 case "$platform" in
   darwin)
+    case "$arch" in
+      arm64) mac_arch=arm64 ;;
+      x64) mac_arch=x86_64 ;;
+      *) exit 2 ;;
+    esac
     mkdir -p build/generated
-    /usr/bin/cc -Wall -Wextra -Werror -arch "$arch" ../../../scripts/publish-macos-bundle.c -o build/generated/replace-bundle
+    /usr/bin/cc -Wall -Wextra -Werror -arch "$mac_arch" ../../../scripts/publish-macos-bundle.c -o build/generated/replace-bundle
     target=dir
     if [ "$SCIMATE_DESKTOP_KIND" = release ] || [ "${CI:-}" = true ]; then target=dmg; fi
     pnpm exec electron-builder --mac "$target" "--$arch" --publish never --config ../../../app/desktop/electron-builder.cjs

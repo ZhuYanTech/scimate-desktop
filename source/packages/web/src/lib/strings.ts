@@ -1412,6 +1412,8 @@ export const zh = {
     applicationType: "应用类型",
     allTypes: "全部类型",
     tabUpdates: (label: string, count: number) => `${label} · ${count} 项可更新`,
+    checkPackages: "检查宿主包更新",
+    noPackageUpdates: "已安装的宿主包没有更新。",
     appUpdates: (count: number) => `${count} 个宿主应用可更新`,
     sourceUnavailable: "更新来源暂不可达",
     updateVersions: (from: string, to: string) => `v${from} → v${to}`,
@@ -1662,16 +1664,17 @@ export const zh = {
     menuEntry: "应用信息",
     /** The muted labels before the two addresses the identity block links to. */
     homepage: "主页",
-    repository: "开源组件",
+    repository: "源码仓库",
+    description: "随项目持续改进的科研工作伙伴。",
     /** Read after a link out of the app: the glyph that shows it is decorative. */
     opensInNewTab: "在新标签页中打开",
-    releaseNotes: "PenguinHarness 组件更新记录",
+    releaseNotes: "SciMate 更新记录",
     /** The fold under the newest release note, holding the rest; `n` = how many. */
     earlierVersions: (n: number) => `更早的版本（${n}）`,
     /** Pill on the release-notes entry of the running version. */
     current: "当前版本",
     credits: "版权信息",
-    copyright: "PenguinHarness © 2026 Prism Shadow · 基于 Apache-2.0 协议开源",
+    copyright: "Zhuyan SciMate · ZhuYan 铸衍 · PenguinHarness © 2026 Prism Shadow · 基于 Apache-2.0 协议开源",
     /** Disclosure row that expands the font and icon credits. */
     licenses: "字体与图标许可",
     // —— the credit lists: the bundled fonts and the icon families, each with its licence ——
@@ -1690,7 +1693,7 @@ export const zh = {
    * version = the backend named none.
    */
   update: {
-    componentTitle: "PenguinHarness 组件更新",
+    componentTitle: "SciMate 服务更新",
     /** Version-line date label (owner-specified wording); `date` is formatMonthDay output. */
     lastUpdated: (date: string) => `最近更新日期 ${date}`,
     /** The version line's superscript (owner-specified wording), a button into the App info dialog; the other two follow the flow. */
@@ -1718,10 +1721,10 @@ export const zh = {
     notChecked: "尚未检查更新",
     upToDate: "已是最新版本",
     checkFailed: "检查更新失败，请稍后重试",
-    checkDisabled: "已关闭组件自动更新检查。",
+    checkDisabled: "自动更新渠道已停用。",
     releaseNotes: "更新说明",
     openReleases: "查看 SciMate 发行版",
-    operatorManaged: "请联系服务运维人员部署新版本。",
+    operatorManaged: "从发行页下载源码包。运维人员在新目录执行 npm run setup 和 npm run build，停止旧服务后，指定原 TEAM_DATA_DIR 执行 npm start。",
     /** What "download and update" does, per backend. */
     availableBodyRelease:
       "将下载最新版本并安装到服务器上的安装目录（数据目录不受影响）。下载期间可以关闭本窗口，安装完成后重启服务即可生效。",
@@ -1740,13 +1743,13 @@ export const zh = {
     ready: (v: string | null) => (v !== null ? `v${v} 已就绪` : "更新已就绪"),
     readyBodyRelease: "重启服务即可运行新版本，正在运行的任务会被打断；服务回来后页面会自动刷新。",
     /** Mirrors the shell's native restart prompt: the interruption warning must not disappear on the web path. */
-    readyBodyClient: "PenguinHarness 将重启以完成更新，正在运行的任务会被打断。",
+    readyBodyClient: "SciMate 将重启以完成更新，正在运行的任务会被打断。",
     /** Nothing supervises the server process (not started through penguin web / penguin server), so the restart is the user's. */
     readyBodyManual:
       "新版本已安装。当前服务不是由 penguin web 或 penguin server 托管，无法从这里重启：请在终端重新运行 penguin web（或 penguin server）。",
     /** The shell was asked to restart into the downloaded build and this window is still here. */
     readyBodyManualClient:
-      "PenguinHarness 没有重启，更新尚未完成。请重试，或退出 PenguinHarness 后重新打开。",
+      "SciMate 没有重启，更新尚未完成。请重试，或退出 SciMate 后重新打开。",
     restartNow: "重启并更新",
     restarting: "正在重启…",
     restartingBodyRelease: "服务回来后页面会自动刷新。",
@@ -1754,7 +1757,7 @@ export const zh = {
     failed: "更新失败",
     retry: "重试",
     /** Why this install cannot update itself. */
-    unsupportedDev: "此桌面版本不支持自动更新",
+    unsupportedDev: "请从 SciMate 发行页下载适合本机架构的安装包。退出 SciMate 后替换应用，再用原配置打开。",
     unsupportedNonAppImage: "Linux 上只有 AppImage 版本支持自更新——包安装请通过包管理器更新",
     unsupportedNotViaCli: "当前服务不是通过 penguin web 或 penguin server 启动的，无法从这里更新",
     unsupportedCli: "当前安装方式不支持在线更新",

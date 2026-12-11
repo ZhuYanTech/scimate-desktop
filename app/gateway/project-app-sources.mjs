@@ -9,7 +9,7 @@ import { compareVersions, releaseVersion } from "./project-app-packages.mjs";
 import { fetchSource, sourceUrl } from "./project-app-source-fetch.mjs";
 import { reservedApp } from "./system-apps.mjs";
 import { isAppProvider } from "./app-provider.mjs";
-import { appReleaseCatalog, decodeJson as json, npmRegistry, reviewedNpmTarball, sha512SRI } from "./app-release-sources.mjs";
+import { appReleaseCatalog, decodeJson as json, huaweiRegistry, npmRegistry, reviewedNpmTarball, sha512SRI } from "./app-release-sources.mjs";
 
 const unpack = promisify(gunzip);
 const maxMetadata = 256 * 1024;
@@ -25,8 +25,7 @@ function provenance(catalog, entry) {
     return { provider: "zhuyantech", publisher: "ZhuYanTech" };
   return {};
 }
-const chineseRegistry = "https://repo.huaweicloud.com/repository/npm/";
-const effectiveRegistry = (registry, locale) => registry || (/^zh(?:-|$)/i.test(locale) ? chineseRegistry : npmRegistry);
+const effectiveRegistry = (registry, locale) => registry || (/^zh(?:-|$)/i.test(locale) ? huaweiRegistry : npmRegistry);
 const catalogInterval = 5 * 60_000;
 const catalogRetry = 30_000;
 const zipName = "scimate-app.zip";

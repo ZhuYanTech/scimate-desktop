@@ -1,9 +1,9 @@
-import { app, dialog, net, type BrowserWindow } from "electron";
+import { app, dialog, net, shell, type BrowserWindow } from "electron";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { DesktopUpdateStatus, DesktopUpdaterCommandMessage } from "@prismshadow/penguin-server/api";
 import {
-  fetchRelease, isNewer, productionRegistry, RegistryError, updateArtifact,
+  fetchRelease, isNewer, productionRegistry, releasePage, RegistryError, updateArtifact,
   type VerifiedRelease,
 } from "../../server/src/scimate-release.mjs";
 import { resolveProfile } from "./app-identity.js";
@@ -24,6 +24,7 @@ let status = initialUpdateStatus(version);
 let offer: VerifiedRelease | null = null;
 let downloaded: Awaited<ReturnType<typeof downloadArtifact>> | null = null;
 let installPlan: InstallPlan | null = null;
+let checking = false;
 let installing = false;
 let scheduled = false;
 let windowGetter: () => BrowserWindow | null = () => null;
@@ -64,10 +65,13 @@ async function check(native = false) {
   const blocked = support();
   if (blocked !== null) {
     publish({ kind: "unsupported", reason: blocked });
-    if (native) await prompt({ message: "This SciMate build does not update itself." });
+    if (native) {
+      const answer = await prompt({ message: `SciMate ${version}`, detail: "Download the installer for this computer. Quit SciMate, replace the application and keep the existing profile.", buttons: ["Open SciMate releases", "Cancel"], cancelId: 1 });
+      if (answer.response === 0) await shell.openExternal(releasePage);
+    }
     return;
   }
-  if (installing || status.state === "checking" || status.state === "downloading") {
+  if (installing || checking || status.state === "checking" || status.state === "downloading") {
     publish();
     if (native) await prompt({ message: "A SciMate update check or download is running." });
     return;
@@ -82,6 +86,8 @@ async function check(native = false) {
     if (native) await promptDownload();
     return;
   }
+  checking = true;
+  offer = null;
   publish({ kind: "checking" });
   try {
     const release = await fetchRelease({ registry, publicKey, fetcher }).catch(error => {
@@ -93,6 +99,8 @@ async function check(native = false) {
     offer = null;
     await failed(error, "check", native);
     return;
+  } finally {
+    checking = false;
   }
   if (offer) {
     publish({ kind: "available", version: offer.manifest.version });
@@ -198,7 +206,7 @@ export function checkForUpdatesManually() {
 }
 
 export function updatesAvailableInThisForm() {
-  return support() === null;
+  return true;
 }
 
 export function getUpdaterStatus() { return status; }
@@ -218,7 +226,7 @@ export function handleUpdaterCommand(action: DesktopUpdaterCommandMessage["actio
 export function finishUpdateOnQuit() {
   const plan = installPlan;
   installPlan = null;
-  plan?.launch();
+  return plan?.launch();
 }
 
 /** The window's unsaved-changes prompt can cancel app.quit(). */
@@ -233,7 +241,11 @@ export function cancelUpdateQuit() {
 /** Drives the same updater commands against a disposable registry from an isolated build. */
 export function runFixtureUpdaterProbe() {
   if (!fixture || process.env.SCIMATE_DESKTOP_UPDATE_PROBE !== "1" || !process.env.SCIMATE_DESKTOP_DIR) return;
+  let previousState: DesktopUpdateStatus["state"] | undefined;
   onUpdaterStatus(next => {
+    const changed = previousState !== next.state;
+    previousState = next.state;
+    if (!changed && next.state !== "downloading") return;
     process.stdout.write(`SCIMATE-UPGRADE-PROBE ${JSON.stringify(next)}\n`);
     if (next.state === "available") queueMicrotask(() => handleUpdaterCommand("download"));
     else if (next.state === "downloaded") queueMicrotask(() => handleUpdaterCommand("install"));
