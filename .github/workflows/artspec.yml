@@ -1,0 +1,36 @@
+name: SciMate ArtSpec
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    paths:
+      - 'rfcs/**'
+      - 'artspec.config.json'
+      - 'changelog/entries/**'
+      - 'tools/artspec/**'
+      - '.github/workflows/artspec*.yml'
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --prefix tools/artspec --ignore-scripts --no-audit --no-fund
+      - name: Verify RFC pairs and changelog entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git cat-file -e "$BASE_SHA^{commit}"
+          tools/artspec/node_modules/.bin/artspec check-rfcs --base "$BASE_SHA" --check-open-prs --pr-env PR_NUMBER --pr-body-env PR_BODY
+          tools/artspec/node_modules/.bin/artspec check-changelog --base "$BASE_SHA"

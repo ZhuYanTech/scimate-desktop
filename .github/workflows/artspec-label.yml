@@ -1,0 +1,27 @@
+name: SciMate RFC labels
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      # This job has write access. Only the trusted base supplies code and configuration.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --prefix tools/artspec --ignore-scripts --no-audit --no-fund
+      - name: Label new and revised proposals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: tools/artspec/node_modules/.bin/artspec label-pr "$PR_NUMBER"

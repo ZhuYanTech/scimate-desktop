@@ -1,0 +1,7 @@
+{
+  "name": "scimate-artspec-tools",
+  "private": true,
+  "dependencies": {
+    "artspec": "https://github.com/Prism-Shadow/artspec/releases/download/v0.3.7/artspec-0.3.7.tgz"
+  }
+}
