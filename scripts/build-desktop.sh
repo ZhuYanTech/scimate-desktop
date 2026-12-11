@@ -37,7 +37,7 @@ prepare() (
   unset CSC_LINK WIN_CSC_LINK CSC_KEY_PASSWORD WIN_CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
   npm ci --prefix penguin-local
   "$bootstrap_node" scripts/prepare-local-tools.mjs
-  (cd source && pnpm --filter '@prismshadow/penguin-desktop...' --filter '@prismshadow/penguin-web...' --filter './plugins/*...' install --frozen-lockfile)
+  (cd source && pnpm --filter '@prismshadow/penguin-desktop...' --filter '@prismshadow/penguin-web...' --filter '@prismshadow/penguin-docs...' --filter './plugins/*...' install --frozen-lockfile)
   node source/packages/desktop/node_modules/electron/install.js
   if [ -z "${SCIMATE_PTY_DIR:-}" ]; then
     SCIMATE_PTY_DIR="$root/.scimate-linux-pty"

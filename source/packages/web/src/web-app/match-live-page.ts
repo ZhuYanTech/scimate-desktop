@@ -25,6 +25,8 @@ export function matchLivePage(
  * address only it answers is no route of the App — a file path, most likely.
  */
 export function isAppRoute(pages: readonly WebAppPage[], pathname: string): boolean {
+  // SciMate mounts its project application route directly in ShellRoutes.
+  if (/^\/project-apps\/[\w-]+\/[a-z][a-z0-9-]{1,63}$/.test(pathname)) return true;
   const page = matchLivePage(pages, { pathname });
   return page !== undefined && page.path !== "*" && page.path !== "/*";
 }

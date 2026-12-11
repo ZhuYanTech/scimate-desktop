@@ -2,10 +2,8 @@
  * A Project's sandbox command policy (GET|PUT /api/projects/:p/command-policy, the
  * `[command_policy]` block of .project_config.toml).
  *
- * - A new Project is seeded with the factory rules, every one of which asks, and the policy
- *   switched off: its file says nothing of `enabled`, and only `enabled = true` is on. One from
- *   before seeding (no stored block) still serves the factory rules as its set, switched off
- *   too.
+ * - A new Project stores its factory ask rules with `enabled = false`. A legacy Project
+ *   that omitted the switch keeps its policy enabled after migration.
  * - Switching the policy on writes `enabled = true` into the file, the untouched factory rules
  *   with it, and reads back on; switching it off writes `enabled = false`.
  * - Any member reads; only the owner writes, and a non-member cannot tell the Project exists.

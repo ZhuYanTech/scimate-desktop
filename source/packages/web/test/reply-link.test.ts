@@ -182,10 +182,10 @@ describe("resolveReplyLink", () => {
   it("navigates to a project app record on the page's own origin", () => {
     const to = "/project-apps/research_project/research-workspace?record=task-1";
     const origin = "http://localhost:17469";
-    expect(resolveReplyLink(to, WS, origin)).toEqual({ kind: "route", to });
-    expect(resolveReplyLink(origin + to, WS, origin)).toEqual({ kind: "route", to });
-    expect(resolveReplyLink("http://localhost:17470" + to, WS, origin)).toEqual({ kind: "external" });
-    expect(resolveReplyLink("/project-apps/research_project/research-workspace/api", WS, origin)).toEqual({ kind: "none" });
+    expect(resolveReplyLink(to, WS, origin, ROUTES)).toEqual({ kind: "route", to });
+    expect(resolveReplyLink(origin + to, WS, origin, ROUTES)).toEqual({ kind: "route", to });
+    expect(resolveReplyLink("http://localhost:17470" + to, WS, origin, ROUTES)).toEqual({ kind: "external" });
+    expect(resolveReplyLink("/project-apps/research_project/research-workspace/api", WS, origin, ROUTES)).toEqual({ kind: "none" });
   });
 
   it("an absolute URL on the page's own origin resolves as a route", () => {

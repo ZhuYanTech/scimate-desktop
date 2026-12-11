@@ -941,6 +941,9 @@ describe("project-config round trip", () => {
     const file = projectConfigPath(tmpRoot, DEFAULT_PROJECT_ID);
     await fs.mkdir(path.dirname(file), { recursive: true });
     const text = [
+      "[command_policy]",
+      "enabled = false",
+      "",
       "[providers.google]",
       'client_type = "gemini-official"',
       "",
@@ -1447,6 +1450,18 @@ describe("command_policy (sandbox command policy block)", () => {
     expect(defaultProjectConfig().command_policy?.rules).toEqual(DEFAULT_COMMAND_POLICY_RULES);
   });
 
+  it("preserves a legacy project's custom rules and persists the missing switch once", async () => {
+    const file = projectConfigPath(tmpRoot, DEFAULT_PROJECT_ID);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, '[[command_policy.rules]]\nname = "ask-deploy"\npattern = "deploy"\naction = "ask"\n');
+    const expected = { enabled: true, rules: [{ name: "ask-deploy", pattern: "deploy", action: "ask" }] };
+    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual(expected);
+    const migrated = await fs.readFile(file, "utf8");
+    expect(migrated).toContain("enabled = true");
+    expect((await loadProjectConfig(tmpRoot, DEFAULT_PROJECT_ID)).command_policy).toEqual(expected);
+    expect(await fs.readFile(file, "utf8")).toBe(migrated);
+  });
+
   it("round-trips through save/load — a known key the CLI's literal rebuild keeps", async () => {
     const block = {
       enabled: false,
@@ -1944,6 +1959,9 @@ describe("providers (group-level connections)", () => {
     // DeepSeek: one row on the official endpoint, one with none (the client's default); both
     // hold the same key, which a group with no base URL could not lend the first row back.
     const lines = [
+      "[command_policy]",
+      "enabled = false",
+      "",
       ...row({
         provider: "deepseek",
         model_id: "deepseek-flash",
@@ -1990,6 +2008,9 @@ describe("providers (group-level connections)", () => {
 
   it("a file this release wrote keeps a model's own base URL and protocol, even ones an old file would have moved", async () => {
     await writeRaw([
+      "[command_policy]",
+      "enabled = false",
+      "",
       "[providers.openrouter]",
       'base_url = "https://proxy.example/openrouter/v1"',
       ...row({

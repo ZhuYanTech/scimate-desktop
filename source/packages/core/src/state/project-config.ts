@@ -239,12 +239,10 @@ export interface ProjectConfig {
   /**
    * Sandbox command policy (`[command_policy]`): Project-owned ask and deny rules for shell
    * commands, threaded into every Session's Environment at creation and consulted ahead of
-   * the approval mode while it is switched on — only `enabled = true` is on; a block without
-   * the key, or no block, is off. The factory rule set is seeded at project creation like the
-   * model presets (copied in, never rewritten afterward), with the switch left off; a config
-   * from before the seeding — absent block, or a block without a `rules` list — reads as the
-   * factory set until the first saved edit materializes the list. Loaded tolerantly: an
-   * invalid value drops per key, and a dropped `enabled` reads as off like an absent one.
+   * the approval mode when `enabled = true`. Existing SciMate projects without a boolean
+   * switch migrate to `true`, preserving their effective policy. New projects store `false`
+   * and a copy of the factory rules. A project with no stored rule list uses the factory
+   * set until the first edit saves its own list.
    */
   command_policy?: CommandPolicyConfig;
   /**
@@ -561,7 +559,7 @@ export function hoistProviderConnections(table: Record<string, unknown>): boolea
 export function migrateProjectConfigTable(table: Record<string, unknown>): boolean {
   const legacy = migrateLegacyClientTypes(table);
   const hoisted = hoistProviderConnections(table);
-  // SciMate 0.2.21 treated an omitted master switch as enabled. New projects
+  // SciMate on PenguinHarness 0.2.21 treated an omitted master switch as enabled. New projects
   // persist false explicitly, so this upgrade preserves the effective legacy policy.
   const policy = isTable(table.command_policy) ? table.command_policy : {};
   const legacyPolicy = typeof policy.enabled !== "boolean";
