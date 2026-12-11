@@ -1,15 +1,17 @@
 const themeButton = document.querySelector(".theme-toggle");
 const themes = ["system", "light", "dark"];
-const labels = { system: "跟随系统", light: "浅色", dark: "深色" };
+const english = document.documentElement.lang === "en";
+const labels = english ? { system: "system", light: "light", dark: "dark" } : { system: "跟随系统", light: "浅色", dark: "深色" };
+const iconUrl = themeButton.querySelector("use").getAttribute("href").split("#")[0];
 function showTheme() {
   const theme = document.documentElement.dataset.theme || "system";
   const next = themes[(themes.indexOf(theme) + 1) % themes.length];
-  const label = `主题：${labels[theme]}，切换为${labels[next]}`;
+  const label = english ? `Theme is ${theme}. Switch to ${next}` : `主题：${labels[theme]}，切换为${labels[next]}`;
   themeButton.title = label;
   themeButton.setAttribute("aria-label", label);
   themeButton
     .querySelector("use")
-    .setAttribute("href", `assets/icons.svg#${theme}`);
+    .setAttribute("href", `${iconUrl}#${theme}`);
 }
 showTheme();
 themeButton.hidden = false;

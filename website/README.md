@@ -1,16 +1,17 @@
 # SciMate 产品官网
 
-本目录保存产品官网源码。准备脚本将页面、素材和当前仓库的更新日志与首发说明组装为可独立部署的静态目录。`index.html` 为产品首页，`document.html` 为指南、更新日志和首发说明的共用模板，样式和图片通过相对路径加载。`header.html` 在构建时插入各个页面。正文、移动菜单与所有导航都可以在关闭 JavaScript 时使用。少量本地脚本提供主题切换、平台提示、键盘关闭菜单与复制命令。
+`landing/` 保存中英文首页，`docs/` 保存产品指南模板和英文正文。中文指南和发行说明直接取自仓库中的原文。`header.html` 的导航同时用于桌面和移动端。首页、下载、文档、RFC 都有中英文静态地址，关闭 JavaScript 也能直达。`source/packages/docs/references/` 从本仓库源码生成底层 PenguinHarness API 参考，使用 v0.2.22 站点的 `mountSite` 与产品文档组装到同一输出目录。
 
 ## 本地预览
 
-从仓库根目录执行，需要 Python 3.9+ 和网络来安装固定版本的 Markdown 渲染器。
+在独立工作副本的根目录执行，需要 Python 3.9+、Node.js 24、npm 和网络。准备脚本按上游锁文件安装 docs 的依赖闭包，验证示例，再生成参考页。构建会写入该副本的依赖和构建目录。
 
 ```sh
 site_dir="$(mktemp -d)"
 python3 -m venv "$site_dir/env"
 "$site_dir/env/bin/pip" install -r website/requirements.txt
 "$site_dir/env/bin/python" -I scripts/prepare-product-site.py "$site_dir/public"
+python3 -I scripts/check-product-site.py "$site_dir/public"
 python3 -m http.server 8080 --bind 127.0.0.1 --directory "$site_dir/public"
 ```
 
@@ -19,6 +20,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory "$site_dir/public"
 ## 部署
 
 将准备脚本生成目录中的所有文件原样复制到静态主机的公开目录，保留文件层级并启用 HTTPS。入口为部署目录的 `index.html`。站点支持域名根目录和 `/scimate-desktop/` 之类的子路径，无需构建或配置 SPA 回退。[打开 SciMate 官网](https://zhuyantech.github.io/scimate-desktop/)
+
+EdgeOne Makers 的 Git 原生项目使用 `ZhuYanTech/scimate-desktop` 的 `main`、仓库根目录和 `public` 输出，构建入口见 [EdgeOne 配置 PR #4](https://github.com/ZhuYanTech/scimate-desktop/pull/4)。核对连接时应在 Makers 项目设置或构建记录中比对仓库、生产分支和 Git SHA。仅有本地构建或 GitHub 检查无法证明生产项目已经绑定。
 
 使用 GitHub Pages 时，在仓库 Settings → Pages 将 Source 设为 GitHub Actions。经发布负责人确认后，从默认分支手动运行 [SciMate product website](../.github/workflows/product-site.yml)。它只上传上述静态文件；部署成功后，该运行会给出实际网址。
 
