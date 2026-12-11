@@ -1,6 +1,10 @@
 """Build localized landing, guide and proposal routes in the static site."""
 import os
 import re
+import hashlib
+import json
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
 from html import escape
 from pathlib import Path
 from string import Template
@@ -28,7 +32,32 @@ def listing(items):
     return '<ul>' + ''.join(f'<li>{item}</li>' for item in items) + '</ul>'
 
 
+def published_proposals():
+    """Compare rendered proposals with the public default branch, including on shallow previews."""
+    url = 'https://api.github.com/repos/ZhuYanTech/scimate-desktop/contents/rfcs?ref=main'
+    try:
+        with urlopen(url, timeout=10) as response:
+            return {entry['name']: entry['sha'] for entry in json.load(response)}
+    except HTTPError as error:
+        if error.code == 404:
+            return {}
+    except (URLError, TimeoutError):
+        pass
+    return None
+
+
+def proposal_status(file, published, en):
+    if published is None:
+        return 'Review status unavailable' if en else '暂时无法取得审阅状态'
+    raw = file.read_bytes()
+    blob = hashlib.sha1(f'blob {len(raw)}\0'.encode() + raw).hexdigest()
+    if published.get(file.name) == blob:
+        return 'Published on main' if en else '已收入主分支'
+    return 'Proposed text' if en else '待审提案'
+
+
 def build_pages(out):
+    published = published_proposals()
     shell = Template((SITE / 'docs/page.html').read_text())
     nav = Template((SITE / 'header.html').read_text())
     zh_home = (SITE / 'landing/index.zh.html').read_text()
@@ -96,8 +125,9 @@ def build_pages(out):
             identifier = '-'.join(slug.split('-', 2)[:2])
             reviews = f'{REPO}/pulls?q=is%3Apr+{identifier}'
             status_link = link(reviews, 'Review history and current status' if en else '查看审阅记录与当前状态')
-            write(f'rfcs/{slug}/', title, article(text) + status_link)
-            proposals.append(link(slug + '/', title))
+            status = proposal_status(source_file, published, en)
+            write(f'rfcs/{slug}/', title, f'<p>{status} · {status_link}</p>' + article(text))
+            proposals.append(link(slug + '/', title) + ' · ' + status)
         upstream = 'PenguinHarness · PRFC (' + ('upstream originals' if en else '上游原文') + ')'
         write('rfcs/', labels[3], '<h1>SciMate RFC</h1>' + listing(proposals) + link(REPO + '/tree/main/source/rfcs', upstream))
         if not en:

@@ -10,6 +10,8 @@ on:
       - 'website/**'
       - 'scripts/prepare-product-site.py'
       - 'scripts/product_pages.py'
+      - 'scripts/product-share-links.mjs'
+      - 'source/packages/landing/scripts/route-shell.mjs'
       - 'scripts/check-product-site.py'
       - 'scripts/build-site-reference.mjs'
       - 'source/scripts/mount-site.mjs'
